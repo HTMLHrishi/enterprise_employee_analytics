@@ -35,7 +35,7 @@ FROM DeptPerformance
 WHERE dept_rank <= 5;
 
 -- 3. QUARTERLY PERFORMANCE & ATTRITION RISK TRENDS
-===
+
 SELECT
     dt.year_num,
     dt.quarter_label,
