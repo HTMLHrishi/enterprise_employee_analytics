@@ -206,4 +206,23 @@ END //
 
 DELIMITER ;
 
+
 CALL sp_run_full_etl();
+
+
+
+USE hr_enterprise_dw;
+
+
+
+-- 2. Execute the full ETL pipeline
+CALL sp_run_full_etl();
+
+-- 3. Verify all target tables are populated
+SELECT 'departments' AS tbl, COUNT(*) AS cnt FROM departments
+UNION ALL
+SELECT 'employees', COUNT(*) FROM employees
+UNION ALL
+SELECT 'Dim_Employee', COUNT(*) FROM Dim_Employee
+UNION ALL
+SELECT 'Fact_PerformanceReviews', COUNT(*) FROM Fact_PerformanceReviews;
