@@ -7,41 +7,77 @@ CREATE PROCEDURE sp_run_full_etl()
 BEGIN
     -- 1. Load OLTP Departments
     INSERT IGNORE INTO departments (dept_code, dept_name)
-    SELECT DISTINCT dept_code, dept_name
+    SELECT DISTINCT
+        UPPER(LEFT(REPLACE(department, ' ', ''), 6)),
+        department
     FROM stg_employees
-    WHERE dept_name IS NOT NULL;
+    WHERE department IS NOT NULL;
 
-    -- 2. Load OLTP Employees
+    -- 2. Load OLTP Employees (Active current snapshot per employee)
     INSERT IGNORE INTO employees (
         emp_code, dept_id, first_name, last_name, email, gender,
         hire_date, job_role, job_level, monthly_income, employment_status
     )
     SELECT
-        s.emp_code, d.dept_id, s.first_name, s.last_name, s.email, s.gender,
-        s.hire_date, s.job_role, s.job_level, s.monthly_income, s.employment_status
+        s.employee_id,
+        d.dept_id,
+        s.first_name,
+        s.last_name,
+        s.email,
+        s.gender,
+        h.initial_hire_date,
+        s.job_role,
+        s.job_level,
+        s.monthly_income,
+        CASE WHEN s.attrition = 'Yes' THEN 'Terminated' ELSE 'Active' END
     FROM stg_employees s
-    JOIN departments d ON s.dept_name = d.dept_name;
+    JOIN departments d ON s.department = d.dept_name
+    JOIN (
+        SELECT employee_id, MIN(effective_start_date) AS initial_hire_date
+        FROM stg_employees
+        GROUP BY employee_id
+    ) h ON s.employee_id = h.employee_id
+    WHERE s.is_current = 1;
 
     -- 3. Load OLTP Projects
     INSERT IGNORE INTO projects (
         project_code, dept_id, project_name, start_date, end_date, budget, status
     )
     SELECT
-        p.project_code, d.dept_id, p.project_name, p.start_date, p.end_date, p.budget, p.status
+        p.project_id,
+        d.dept_id,
+        p.project_name,
+        p.start_date,
+        p.end_date,
+        p.budget,
+        p.status
     FROM stg_projects p
-    JOIN departments d ON p.dept_name = d.dept_name;
+    JOIN departments d ON p.department = d.dept_name;
 
-    -- 4. Load OLTP Performance Reviews
+    -- 4. Load OLTP Performance Reviews (Derives attrition_risk_score from KPI & satisfaction)
     INSERT IGNORE INTO performance_reviews (
         review_code, employee_id, project_id, review_date,
         kpi_score, performance_rating, hours_logged, attrition_risk_score
     )
     SELECT
-        r.review_code, e.employee_id, p.project_id, r.review_date,
-        r.kpi_score, r.performance_rating, r.hours_logged, r.attrition_risk_score
+        r.review_id,
+        e.employee_id,
+        p.project_id,
+        r.review_date,
+        r.kpi_score,
+        r.performance_rating,
+        r.hours_allocated,
+        ROUND(
+            GREATEST(5.0, LEAST(95.0,
+                (100.0 - r.kpi_score) * 0.65
+                + (5 - s.job_satisfaction) * 6.5
+                + (CASE WHEN s.attrition = 'Yes' THEN 18.0 ELSE 0.0 END)
+            )), 2
+        )
     FROM stg_reviews r
-    JOIN employees e ON r.emp_code = e.emp_code
-    JOIN projects p ON r.project_code = p.project_code;
+    JOIN employees e ON r.employee_id = e.emp_code
+    JOIN projects p ON r.project_id = p.project_code
+    JOIN stg_employees s ON r.employee_id = s.employee_id AND s.is_current = 1;
 
     -- 5. Populate OLAP Dim_Department
     INSERT IGNORE INTO Dim_Department (dept_id, dept_code, dept_name)
@@ -67,27 +103,29 @@ BEGIN
         MONTHNAME(review_date)
     FROM performance_reviews;
 
-    -- 8. Populate OLAP Dim_Employee (Initial Version 1)
+    -- 8. Populate OLAP Dim_Employee (Preserves all SCD Type 2 versions 1, 2, ... from staging)
     INSERT INTO Dim_Employee (
         emp_code, full_name, department_name, job_role, job_level,
         monthly_income, employment_status, version_num, start_date, end_date, is_current
     )
     SELECT
-        e.emp_code,
-        CONCAT(e.first_name, ' ', e.last_name),
-        d.dept_name,
-        e.job_role,
-        e.job_level,
-        e.monthly_income,
-        e.employment_status,
-        1,
-        e.hire_date,
-        NULL,
-        1
-    FROM employees e
-    JOIN departments d ON e.dept_id = d.dept_id
+        s.employee_id,
+        CONCAT(s.first_name, ' ', s.last_name),
+        s.department,
+        s.job_role,
+        s.job_level,
+        s.monthly_income,
+        CASE WHEN s.attrition = 'Yes' THEN 'Terminated' ELSE 'Active' END,
+        ROW_NUMBER() OVER (
+            PARTITION BY s.employee_id
+            ORDER BY s.effective_start_date ASC
+        ),
+        s.effective_start_date,
+        s.effective_end_date,
+        s.is_current
+    FROM stg_employees s
     WHERE NOT EXISTS (
-        SELECT 1 FROM Dim_Employee de WHERE de.emp_code = e.emp_code
+        SELECT 1 FROM Dim_Employee de WHERE de.emp_code = s.employee_id
     );
 
     -- 9. Populate OLAP Fact_PerformanceReviews
