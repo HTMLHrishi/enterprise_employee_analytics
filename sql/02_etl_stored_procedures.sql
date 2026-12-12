@@ -205,3 +205,5 @@ BEGIN
 END //
 
 DELIMITER ;
+
+CALL sp_run_full_etl();

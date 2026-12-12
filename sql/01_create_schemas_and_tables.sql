@@ -1,51 +1,52 @@
 CREATE DATABASE IF NOT EXISTS hr_enterprise_dw;
 USE hr_enterprise_dw;
 
--- 1. STAGING LAYER (Raw CSV Ingestion)
-
+-- 1. STAGING LAYER (Matches src/data_synthesizer.py CSV outputs 1:1)
 DROP TABLE IF EXISTS stg_reviews;
 DROP TABLE IF EXISTS stg_projects;
 DROP TABLE IF EXISTS stg_employees;
 
 CREATE TABLE stg_employees (
-    emp_code VARCHAR(20),
+    employee_id VARCHAR(20),
     first_name VARCHAR(50),
     last_name VARCHAR(50),
     email VARCHAR(100),
+    age INT,
     gender VARCHAR(20),
-    dept_code VARCHAR(20),
-    dept_name VARCHAR(100),
-    hire_date DATE,
+    department VARCHAR(100),
     job_role VARCHAR(100),
     job_level INT,
     monthly_income DECIMAL(10, 2),
-    employment_status VARCHAR(30)
+    attrition VARCHAR(10),
+    performance_rating INT,
+    job_satisfaction INT,
+    years_at_company INT,
+    effective_start_date DATE,
+    effective_end_date DATE NULL,
+    is_current TINYINT(1)
 );
 
 CREATE TABLE stg_projects (
-    project_code VARCHAR(20),
+    project_id VARCHAR(20),
     project_name VARCHAR(150),
-    dept_name VARCHAR(100),
-    start_date DATE,
-    end_date DATE,
+    department VARCHAR(100),
     budget DECIMAL(12, 2),
-    status VARCHAR(30)
+    status VARCHAR(30),
+    start_date DATE,
+    end_date DATE
 );
 
 CREATE TABLE stg_reviews (
-    review_code VARCHAR(20),
-    emp_code VARCHAR(20),
-    project_code VARCHAR(20),
+    review_id VARCHAR(20),
+    employee_id VARCHAR(20),
+    project_id VARCHAR(20),
     review_date DATE,
     kpi_score DECIMAL(5, 2),
     performance_rating INT,
-    hours_logged DECIMAL(6, 2),
-    attrition_risk_score DECIMAL(5, 2)
+    hours_allocated INT
 );
 
-
 -- 2. OLTP LAYER (3NF Normalized Transactional Schema)
-
 DROP TABLE IF EXISTS performance_reviews;
 DROP TABLE IF EXISTS project_assignments;
 DROP TABLE IF EXISTS projects;
@@ -112,9 +113,7 @@ CREATE TABLE performance_reviews (
     FOREIGN KEY (project_id) REFERENCES projects(project_id)
 );
 
-
 -- 3. OLAP LAYER (Kimball Star Schema Data Warehouse)
-
 DROP TABLE IF EXISTS Fact_PerformanceReviews;
 DROP TABLE IF EXISTS Dim_Date;
 DROP TABLE IF EXISTS Dim_Project;
