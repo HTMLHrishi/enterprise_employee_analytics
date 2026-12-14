@@ -1,133 +1,128 @@
-# Enterprise Employee Analytics & Data Warehouse
+# 📊 Enterprise Employee Analytics & Data Warehouse
 
-A full-stack, cloud-deployed **Hybrid OLTP + OLAP Data Warehouse & Executive Analytics Platform** built with **MySQL 8**, **Python (Pandas, SQLAlchemy, Faker)**, and **Streamlit**.
+**Live Application:** [Enterprise Employee Analytics Dashboard](https://enterpriseemployeeanalytics-lxs975e3237tkrnde8hac3.streamlit.app)
 
-The system models an enterprise workforce of **100,000+ employees**, combining a normalized **3NF Operational (OLTP)** layer for live HR updates with a **Kimball Star Schema (OLAP)** layer featuring **Slowly Changing Dimensions (SCD Type 2)** for historical career tracking and executive reporting.
-
----
-
-## Live Deployment
-
-- **Live Web Application:** [Enterprise Employee Analytics Dashboard](https://enterpriseemployeeanalytics-lxs975e3237tkrnde8hac3.streamlit.app)
-- **Cloud Database:** Managed MySQL 8.0 Instance (Aiven Cloud)
+An end-to-end **Hybrid Enterprise Data Warehouse (3NF OLTP + Kimball Star Schema OLAP)** and interactive analytics platform built with **Python, MySQL 8 (Aiven Cloud), SQLAlchemy, and Streamlit**. Designed to ingest, normalize, and analyze **100,000+ employee records** with full **Slowly Changing Dimension (SCD Type 2)** career history tracking.
 
 ---
 
-## System Architecture
+## 🏗️ System Architecture & ELT Pipeline
 
-The platform follows a three-layer **ELT (Extract, Load, Transform)** data pipeline:
+This project implements an **ELT (Extract, Load, Transform)** architecture separating operational consistency from analytical performance:
 
 ```text
-┌─────────────────────────┐     ┌─────────────────────────┐     ┌─────────────────────────────┐
-│   1. Staging Layer      │     │   2. 3NF OLTP Layer     │     │   3. Star Schema OLAP       │
-│   (Raw Bulk Landing)    │     │   (Current State)       │     │   (Analytics & History)     │
-├─────────────────────────┤     ├─────────────────────────┤     ├─────────────────────────────┤
-│ • stg_employees         │     │ • departments           │     │ • Dim_Department            │
-│ • stg_projects          │ ──▶ │ • employees             │ ──▶ │ • Dim_Employee (SCD Type 2) │
-│ • stg_reviews           │     │ • projects              │     │ • Dim_Project               │
-└─────────────────────────┘     │ • performance_reviews   │     │ • Dim_Date                  │
-                                └─────────────────────────┘     │ • Fact_PerformanceReviews   │
-                                                                └─────────────────────────────┘
+┌─────────────────────────┐     ┌──────────────────────────┐     ┌──────────────────────────────────┐
+│   1. Extract & Load     │     │   2. 3NF OLTP Layer      │     │   3. Kimball Star Schema OLAP    │
+│   (Python Bulk Load)    │────▶│   (Current State)        │────▶│   (Historical & Analytics)       │
+├─────────────────────────┤     ├──────────────────────────┤     ├──────────────────────────────────┤
+│ • stg_employees         │     │ • departments            │     │ • Dim_Employee (SCD Type 2)      │
+│ • stg_projects          │     │ • employees              │     │ • Dim_Department                 │
+│ • stg_reviews           │     │ • projects               │     │ • Dim_Project                    │
+│                         │     │ • performance_reviews    │     │ • Dim_Date                       │
+│                         │     │                          │     │ • Fact_PerformanceReviews        │
+└─────────────────────────┘     └──────────────────────────┘     └──────────────────────────────────┘
+         ▲                                   ▲                                    ▲
+   data_synthesizer.py               sp_run_full_etl()                   sp_update_employee_scd2()
+   & load_staging.py                 (In-DB SQL Engine)                  (Live Streamlit Updates)
 ```
 
-### Key Architectural Highlights
-
-1. **In-Database ELT Transformations:** Python extracts synthesized workforce records and bulk-loads them into indexed staging tables (`stg_*`). All normalization, surrogate key assignment, composite attrition risk scoring, and SCD Type 2 versioning execute inside MySQL via set-based SQL, CTEs, and Window Functions (`sp_run_full_etl`).
-2. **Slowly Changing Dimensions (SCD Type 2):** `Dim_Employee` preserves complete career trajectories (`117,078` versioned rows across `100,000` unique employees). Promotions and department transfers expire the active record (`is_current = 0`, `end_date = CURDATE()`) and insert a new version (`version_num + 1`, `is_current = 1`) atomically.
-3. **Singleton Data Access Layer (DAL):** `src/db_manager.py` implements a thread-safe Singleton connection pool using SQLAlchemy, supporting both Streamlit Cloud `st.secrets` and local `.env` configurations.
+1. **Extract & Load (`src/data_synthesizer.py` & `src/load_staging.py`):** Generates realistic enterprise HR datasets (including historical promotions/transfers) and bulk-loads raw records into MySQL staging tables (`stg_*`).
+2. **In-Database Transformation (`sql/02_etl_stored_procedures.sql`):** Set-based SQL stored procedures (`sp_run_full_etl`) normalize entities into 3NF OLTP tables, derive composite attrition risk scores, assign surrogate keys, and populate the Kimball Star Schema using CTEs and Window Functions.
+3. **Live SCD Type 2 Engine (`sp_update_employee_scd2`):** Atomically updates an employee's active record in OLTP `employees`, expires their prior dimension record (`is_current = 0`, `end_date = CURDATE()`), and inserts a new active version (`version_num + 1`, `is_current = 1`) in `Dim_Employee`.
 
 ---
 
-## Database Schema Design
+## 🗄️ Data Model & Warehouse Scale
 
-### Normalized 3NF OLTP Tables (Operational System)
+### Database Layers (`hr_enterprise_dw`)
 
-- **`departments`**: Master lookup table eliminating redundant department strings.
-- **`employees`**: Stores the active operational snapshot of each employee (`EMP100000` – `EMP199999`), current job role, compensation, and status.
-- **`projects`**: Tracks departmental initiatives, budgets, timelines, and delivery status.
-- **`performance_reviews`**: Stores granular project evaluations, KPI scores, logged hours, and derived `attrition_risk_score`.
+- **3NF OLTP Layer:** `departments`, `employees` (`100,000` active records, `EMP100000`–`EMP199999`), `projects`, and `performance_reviews` (`100,000` evaluations).
+- **Kimball Star Schema OLAP Layer:**
+  - **`Fact_PerformanceReviews`:** Central fact table storing `kpi_score`, `performance_rating`, `hours_logged`, and `attrition_risk_score` linked via surrogate keys.
+  - **`Dim_Employee` (SCD Type 2):** Maintains **`117,078` total rows** (`100,000` active current snapshots + `17,078` historical career versions).
+  - **`Dim_Department`, `Dim_Project`, `Dim_Date`:** Conformed dimensions enabling zero-overhead analytical slicing by department, project status, year, quarter, and month.
 
-### Kimball Star Schema OLAP Tables (Data Warehouse)
+### Schema Diagrams
 
-- **`Dim_Employee` (SCD Type 2)**: Uses auto-incrementing surrogate keys (`employee_sk`) alongside business natural keys (`emp_code`) to maintain full historical versions of department transfers and salary revisions.
-- **`Dim_Department`**: Departmental context (`dept_sk`, `dept_code`, `dept_name`).
-- **`Dim_Project`**: Project metadata (`project_sk`, `project_code`, `project_name`, `budget`, `status`).
-- **`Dim_Date`**: Pre-parsed calendar dimension (`date_key` in `YYYYMMDD` format, year, quarter, month) for high-speed temporal rollups without runtime date parsing.
-- **`Fact_PerformanceReviews`**: Central fact table connecting all four dimensions (`employee_sk`, `dept_sk`, `project_sk`, `date_key`) and storing core analytical metrics (`kpi_score`, `performance_rating`, `hours_logged`, `attrition_risk_score`).
+- **3NF Operational ER Diagram:** [`diagrams/ER Diagram.png`](diagrams/ER%20Diagram.png)
+- **Kimball Star Schema Diagram:** [`diagrams/Star Schema.png`](diagrams/Star%20Schema.png)
 
 ---
 
-## Dashboard Features
+## ✨ Key Application Features (`app.py`)
 
-1. **Executive Overview**
-   - Real-time workforce KPIs: Active Headcount (`100,000`), Average Monthly Income, Average KPI Score, and Composite Attrition Risk (`%`).
-   - Cross-departmental performance and flight-risk comparisons powered by Star Schema aggregations.
-2. **Department Rankings & Trends**
-   - Advanced analytical queries utilizing SQL **Common Table Expressions (CTEs)** and **Window Functions** (`DENSE_RANK()`, `LAG()`, rolling averages) to benchmark top performers and quarterly KPI trajectories.
-3. **Employee Management & Live SCD Type 2 Portal**
-   - Instant OLTP directory search by employee code or name.
-   - Interactive promotion/transfer workflow invoking `sp_update_employee_scd2` to update the 3NF operational table and version `Dim_Employee` in real time.
+1. **Executive Overview:**
+   - Real-time KPI cards (`100,000` Active Headcount, `$6,505.16` Avg Monthly Income, `77.19 / 100` Avg KPI Score, `32.49%` Avg Attrition Risk).
+   - Interactive Plotly visualizations and Star Schema aggregations across **Research & Development**, **Sales**, and **Human Resources**.
+2. **Department Rankings & Trends:**
+   - Advanced SQL analytics (`sql/03_analytical_queries.sql`) leveraging **Common Table Expressions (CTEs)** and **Window Functions** (`RANK()`, `DENSE_RANK()`, running averages, and quarterly performance trends).
+3. **Employee Management & Live SCD Type 2:**
+   - Real-time OLTP directory search by employee code or name and department filter.
+   - Live promotion/transfer workflow invoking `sp_update_employee_scd2` with built-in input validation and immediate SCD Type 2 version history verification.
 
 ---
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 enterprise_employee_analytics/
-├── app.py                              # Main Streamlit multi-tab analytical application
-├── requirements.txt                    # Python dependencies for local & cloud execution
-├── README.md                           # Project architecture and setup documentation
 ├── diagrams/
-│   ├── ER Diagram.png                  # 3NF OLTP Entity-Relationship diagram
-│   └── Star Schema.png                 # Kimball OLAP Star Schema diagram
+│   ├── ER Diagram.png                   # 3NF OLTP Entity-Relationship diagram
+│   └── Star Schema.png                  # Kimball Star Schema OLAP diagram
 ├── sql/
-│   ├── 01_create_schemas_and_tables.sql # DDL for Staging, OLTP, and Star Schema tables
-│   ├── 02_etl_stored_procedures.sql     # ELT pipeline & SCD Type 2 stored procedures
-│   └── 03_analytical_queries.sql        # CTE & Window Function OLAP queries
-└── src/
-    ├── db_manager.py                   # Singleton SQLAlchemy connection manager
-    ├── generate_data.py                # Synthetic enterprise dataset generator (100K+ rows)
-    └── load_staging.py                 # High-throughput bulk loader into MySQL staging
+│   ├── 01_create_schemas_and_tables.sql # DDL for Staging, 3NF OLTP, and Star Schema tables
+│   ├── 02_etl_stored_procedures.sql     # ELT transformation & SCD Type 2 stored procedures
+│   └── 03_analytical_queries.sql        # OLAP CTE & Window Function queries
+├── src/
+│   ├── __init__.py
+│   ├── data_synthesizer.py              # Synthetic HR & historical SCD2 dataset generator
+│   ├── db_manager.py                    # Singleton DB connection manager (.env + Streamlit Secrets)
+│   ├── load_staging.py                  # Batch staging loader into MySQL
+│   ├── models.py                        # OOP domain entities
+│   └── services.py                      # Data Access Layer (DAL) & analytical query services
+├── .env.example                         # Environment variable template for local MySQL
+├── .gitignore
+├── README.md
+├── app.py                               # Multi-tab Streamlit web application
+└── requirements.txt                     # Python dependencies
 ```
 
 ---
 
-## Local Setup & Execution
+## 🚀 Local Setup & Execution
 
-### 1. Clone the Repository & Install Dependencies
+### 1. Clone & Install Dependencies
 
 ```bash
-git clone https://github.com/HTMLHrishi/enterprise_employee_analytics.git
+git clone [https://github.com/HTMLHrishi/enterprise_employee_analytics.git](https://github.com/HTMLHrishi/enterprise_employee_analytics.git)
 cd enterprise_employee_analytics
 pip install -r requirements.txt
 ```
 
 ### 2. Configure Database Credentials
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill in your local or Aiven MySQL credentials:
 
 ```env
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=root
-DB_PASS=your_mysql_password
+DB_PASSWORD=your_password
 DB_NAME=hr_enterprise_dw
 ```
 
-### 3. Initialize Database & Run the ELT Pipeline
+### 3. Initialize Schema & Run ELT Pipeline
 
-1. Execute `sql/01_create_schemas_and_tables.sql` in MySQL to create the schema and tables.
+1. Execute `sql/01_create_schemas_and_tables.sql` in MySQL to create the staging, OLTP, and OLAP tables.
 2. Execute `sql/02_etl_stored_procedures.sql` to register `sp_run_full_etl` and `sp_update_employee_scd2`.
-3. Generate and load the staging data, then trigger the in-database transformation:
+3. Generate and load data into the warehouse:
    ```bash
-   python src/generate_data.py
-   python src/load_staging.py
+   python -m src.data_synthesizer
+   python -m src.load_staging
    ```
-   ```sql
-   CALL hr_enterprise_dw.sp_run_full_etl();
-   ```
+4. Run `CALL sp_run_full_etl();` in MySQL to populate all 3NF and Star Schema tables.
 
-### 4. Launch the Streamlit Application
+### 4. Launch the Streamlit Dashboard
 
 ```bash
 streamlit run app.py
@@ -135,9 +130,8 @@ streamlit run app.py
 
 ---
 
-## Technology Stack
+## 🛠️ Tech Stack
 
-- **Database & Data Warehousing:** MySQL 8.0, Stored Procedures, CTEs, Window Functions, SCD Type 2
-- **Backend & Data Engineering:** Python 3, SQLAlchemy, MySQL Connector, Pandas, Faker
+- **Database & Data Warehouse:** MySQL 8.0 (Hosted on Aiven Cloud), Stored Procedures, CTEs, Window Functions, SCD Type 2
+- **Backend & Data Engineering:** Python 3, SQLAlchemy (Singleton Pattern), `mysql-connector-python`, Pandas, Faker
 - **Frontend & Visualization:** Streamlit, Plotly Express
-- **Cloud & DevOps:** Streamlit Community Cloud, Aiven Managed MySQL, Git/GitHub
