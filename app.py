@@ -11,9 +11,9 @@ st.set_page_config(
     layout="wide",
 )
 
-# ==============================================================================
+# ////
 # AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
-# ==============================================================================
+
 def _get_auth_users() -> dict:
     try:
         auth_cfg = st.secrets.get("auth", {})
@@ -36,19 +36,20 @@ def _get_auth_users() -> dict:
 
 def enforce_authentication():
     if "authenticated" not in st.session_state:
-        st.session_state.authenticated = False
-        st.session_state.username = None
-        st.session_state.role = None
-        st.session_state.display_name = None
+        st.session_state.authenticated = False  #True
+        st.session_state.username = None  #admin
+        st.session_state.role = None #Admin
+        st.session_state.display_name = None #HR Warehouse Admin
 
+    # if not authenticated then show login page 
     if not st.session_state.authenticated:
         _, center_col, _ = st.columns([1, 1.4, 1])
         with center_col:
             st.title("🔐 Enterprise HR Data Warehouse")
             st.caption("Hybrid 3NF OLTP + Kimball Star Schema OLAP Portal — Sign In")
 
-            with st.form("login_form"):
-                username = st.text_input("Username", placeholder="Enter username (admin or analyst)")
+            with st.form("login_form"):  
+                username = st.text_input("Username", placeholder="Enter username (admin or analyst)")   # "   admin   ", works 
                 password = st.text_input("Password", type="password", placeholder="Enter password")
                 submitted = st.form_submit_button("Sign In", use_container_width=True)
 
@@ -63,6 +64,7 @@ def enforce_authentication():
                     if login_errors:
                         for err in login_errors:
                             st.error(err)
+                    #if neither username nor password is empty then:-
                     else:
                         users = _get_auth_users()
                         user_rec = users.get(clean_user)
@@ -91,11 +93,11 @@ def enforce_authentication():
 
 enforce_authentication()
 
-# ==============================================================================
+# ////
 # VALIDATION RULES & CONSTRAINTS (ALIGNED WITH HR DATASET & WAREHOUSE SCHEMA)
-# ==============================================================================
-EMP_CODE_PATTERN = re.compile(r"^EMP\d{6}$")
-NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s'-]{1,49}$")
+
+EMP_CODE_PATTERN = re.compile(r"^EMP\d{6}$")  #- \d → Any digit from 0–9.  {6} → Exactly six digits.
+NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s'-]{1,49}$") #{1,49} → Between 1 and 49 additional characters.
 EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 ROLE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s/&'-]{1,99}$")
 
@@ -282,9 +284,9 @@ def validate_terminate_form(emp_code: str, emp_mgr: EmployeeManager) -> list[str
     return errors
 
 
-# ==============================================================================
+#////
 # INITIALIZE SERVICES & MAIN DASHBOARD
-# ==============================================================================
+
 @st.cache_resource
 def get_services():
     db = DatabaseManager()
@@ -302,11 +304,11 @@ tab1, tab2, tab3 = st.tabs([
     "👥 Employee Management & SCD Type 2",
 ])
 
-# ==============================================================================
+#////
 # TAB 1: EXECUTIVE OVERVIEW
-# ==============================================================================
+
 with tab1:
-    kpis = analytics.get_executive_kpis()
+    kpis = analytics.get_executive_kpis() #from services.py ,WHERE is_current = 1 AND employment_status = 'Active' and avg(attrition risk and kpi score)
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Active Headcount", f"{int(kpis['active_headcount']):,}")
     col2.metric("Avg Monthly Income", f"${kpis['avg_income']:,.2f}")
@@ -342,9 +344,9 @@ with tab1:
     st.subheader("Department Performance Summary (Star Schema Aggregation)")
     st.dataframe(dept_df, use_container_width=True, hide_index=True)
 
-# ==============================================================================
+# ///
 # TAB 2: DEPARTMENT RANKINGS & QUARTERLY TRENDS
-# ==============================================================================
+
 with tab2:
     st.subheader("Top Performers by Department (SQL DENSE_RANK Window Function)")
     top_n = st.slider("Select Top N Performers per Department", min_value=3, max_value=15, value=5)
@@ -364,9 +366,9 @@ with tab2:
     )
     st.plotly_chart(fig_trend, use_container_width=True)
 
-# ==============================================================================
+# ///
 # TAB 3: EMPLOYEE CRUD & LIVE SCD TYPE 2 SIMULATOR
-# ==============================================================================
+
 with tab3:
     available_depts = emp_mgr.get_departments()
     is_admin = st.session_state.role == "Admin"

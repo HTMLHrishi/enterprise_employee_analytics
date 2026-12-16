@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
+#@dataclass (from Python's standard dataclasses module) is a code-generation
+# decorator that inspects your type-annotated fields and automatically writes repetitive boilerplate methods at class creation time: no need to initialize for every attribute
 
 @dataclass
 class Employee:
