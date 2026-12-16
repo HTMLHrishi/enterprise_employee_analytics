@@ -30,7 +30,7 @@ st.markdown(
             max-width: 1420px;
         }
 
-        /* Self-Contained Indigo Brand Theme (No config.toml required) */
+        /* Self-Contained Indigo Brand Theme */
         div.stButton > button[kind="primary"],
         div[data-testid="stFormSubmitButton"] > button[kind="primary"],
         div[data-testid="stFormSubmitButton"] > button {
@@ -342,7 +342,6 @@ def init_session_state():
         "username": None,
         "role": None,
         "display_name": None,
-        "selected_emp_code": "EMP199999",
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -738,10 +737,9 @@ def get_employee_snapshot(emp_code: str) -> dict | None:
 
 
 def render_employee_snapshot_card(emp_code: str) -> dict | None:
-    """Renders a compact profile summary card for the selected employee."""
+    """Renders a compact profile summary card only after an Employee Code is entered."""
     clean_code = (emp_code or "").strip().upper()
     if not clean_code:
-        st.info("ℹ️ Enter an **Employee Code** above to load their profile.")
         return None
     if not EMP_CODE_PATTERN.match(clean_code):
         st.error(f"❌ Invalid format `{clean_code}`. Employee Code must match `EMP` + 6 digits (e.g., `EMP199999`).")
@@ -752,7 +750,6 @@ def render_employee_snapshot_card(emp_code: str) -> dict | None:
         st.warning(f"⚠️ No employee record found for `{clean_code}`.")
         return None
 
-    st.session_state.selected_emp_code = snap["emp_code"]
     parts = snap["full_name"].split()
     initials = "".join(p[0].upper() for p in parts[:2]) if parts else "EM"
     status_cls = "status-pill terminated" if snap["employment_status"] == "Terminated" else "status-pill"
@@ -858,10 +855,9 @@ EMPLOYEE_TABLE_CONFIG = {
     "monthly_income": st.column_config.NumberColumn("Monthly Income", format="$%,.2f"),
     "employment_status": st.column_config.TextColumn("Status", width="small"),
     "hire_date": st.column_config.DateColumn("Hire Date"),
-    "start_date": st.column_config.DateColumn("Effective From"),
-    "end_date": st.column_config.DateColumn("Effective To"),
+    "start_date": st.column_config.DateColumn("Start Date"),
+    "end_date": st.column_config.DateColumn("End Date"),
     "version_num": st.column_config.NumberColumn("Version", format="v%d", width="small"),
-    "is_current": st.column_config.CheckboxColumn("Active", width="small"),
 }
 
 ANALYTICS_TABLE_CONFIG = {
@@ -1055,46 +1051,33 @@ elif nav_section == "👥 Employee Management":
         )
 
     # --------------------------------------------------------------------------
-    # VIEW 1: DEDICATED FULL-WIDTH EMPLOYEE DIRECTORY + TABBED RECORDS
+    # VIEW 1: EMPLOYEE DIRECTORY (SHOWS RECORDS ONLY WHEN INSPECT CODE ENTERED)
     # --------------------------------------------------------------------------
     if emp_action == "🔍 Employee Directory":
         with st.container(border=True):
             st.subheader("🔍 Employee Directory")
-            f_col1, f_col2, f_col3 = st.columns([2, 1, 1.4])
+            f_col1, f_col2, f_col3 = st.columns([2, 1, 1.3])
             search_term = f_col1.text_input(
                 "Search by Employee Code or Name",
                 value="",
                 placeholder="e.g., EMP199999 or Connor",
             )
             selected_dept = f_col2.selectbox("Department", ["All"] + available_depts)
+            inspect_code = f_col3.text_input(
+                "Inspect Employee (Employee Code)",
+                value="",
+                placeholder="e.g., EMP199999",
+                key="dir_inspect_code",
+            )
 
             clean_search = (search_term or "").strip()
-            results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=30)
-
-            if not clean_search and not results_df.empty and "emp_code" in results_df.columns:
-                results_df = results_df[results_df["emp_code"].str.match(r"^EMP\d{6}$", na=False)]
-
-            quick_options = {}
-            if not results_df.empty:
-                for _, r in results_df.iterrows():
-                    label = f"{r['emp_code']} — {r['first_name']} {r['last_name']}"
-                    quick_options[label] = r["emp_code"]
-
-            current_code = st.session_state.selected_emp_code
-            if current_code not in quick_options.values():
-                quick_options = {f"{current_code} (Selected)": current_code, **quick_options}
-
-            option_labels = list(quick_options.keys())
-            default_idx = next(
-                (i for i, lbl in enumerate(option_labels) if quick_options[lbl] == current_code),
-                0,
-            )
-            chosen_emp_label = f_col3.selectbox("Inspect Employee", option_labels, index=default_idx)
-            st.session_state.selected_emp_code = quick_options[chosen_emp_label]
-
             if len(clean_search) > 50:
                 st.error("❌ Search query cannot exceed 50 characters.")
             else:
+                results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=30)
+                if not clean_search and not results_df.empty and "emp_code" in results_df.columns:
+                    results_df = results_df[results_df["emp_code"].str.match(r"^EMP\d{6}$", na=False)]
+
                 st.dataframe(
                     results_df,
                     use_container_width=True,
@@ -1103,55 +1086,58 @@ elif nav_section == "👥 Employee Management":
                     column_config=EMPLOYEE_TABLE_CONFIG,
                 )
 
-        st.write("")
-        with st.container(border=True):
-            st.subheader("👤 Selected Employee Records")
-            snap = render_employee_snapshot_card(st.session_state.selected_emp_code)
+        clean_inspect = (inspect_code or "").strip()
+        if clean_inspect:
+            st.write("")
+            with st.container(border=True):
+                st.subheader("👤 Selected Employee Records")
+                snap = render_employee_snapshot_card(clean_inspect)
 
-            if snap:
-                hist_tab, proj_tab = st.tabs(["📜 Career & Compensation History", "📋 Assigned Projects"])
+                if snap:
+                    hist_tab, proj_tab = st.tabs(["📜 Career & Compensation History", "📋 Assigned Projects"])
 
-                with hist_tab:
-                    history_df = emp_mgr.get_scd2_history(snap["emp_code"])
-                    if history_df.empty:
-                        st.info(f"ℹ️ No career history records found for `{snap['emp_code']}`.")
-                    else:
-                        st.dataframe(
-                            history_df,
-                            use_container_width=True,
-                            hide_index=True,
-                            column_config=EMPLOYEE_TABLE_CONFIG,
-                        )
+                    with hist_tab:
+                        history_df = emp_mgr.get_scd2_history(snap["emp_code"])
+                        if history_df.empty:
+                            st.info(f"ℹ️ No career history records found for `{snap['emp_code']}`.")
+                        else:
+                            display_history_df = history_df.drop(columns=["is_current"], errors="ignore")
+                            st.dataframe(
+                                display_history_df,
+                                use_container_width=True,
+                                hide_index=True,
+                                column_config=EMPLOYEE_TABLE_CONFIG,
+                            )
 
-                with proj_tab:
-                    roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
-                    if roster_df.empty:
-                        st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
-                    else:
-                        display_cols = [
-                            c
-                            for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
-                            if c in roster_df.columns
-                        ]
-                        st.dataframe(
-                            roster_df[display_cols] if display_cols else roster_df,
-                            use_container_width=True,
-                            hide_index=True,
-                        )
+                    with proj_tab:
+                        roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
+                        if roster_df.empty:
+                            st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
+                        else:
+                            display_cols = [
+                                c
+                                for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
+                                if c in roster_df.columns
+                            ]
+                            st.dataframe(
+                                roster_df[display_cols] if display_cols else roster_df,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
 
     # --------------------------------------------------------------------------
-    # VIEW 2: PROMOTION & TRANSFER (CONTEXTUAL SNAPSHOT + SINGLE FORM)
+    # VIEW 2: PROMOTION & TRANSFER (LOADS PROFILE ONLY WHEN EMPCODE ENTERED)
     # --------------------------------------------------------------------------
     elif emp_action == "🔄 Promotion & Transfer":
         render_action_banner(
             "🔄 Promotion & Department Transfer",
-            "Look up an employee to verify their current profile, then record a promotion, department move, or salary adjustment.",
+            "Enter an Employee Code to load their current profile, then record a promotion, department move, or salary adjustment.",
         )
 
         with st.container(border=True):
             target_code = st.text_input(
                 "Employee Code",
-                value=st.session_state.selected_emp_code,
+                value="",
                 placeholder="e.g., EMP199999",
                 key="promo_emp_lookup",
             )
@@ -1212,12 +1198,12 @@ elif nav_section == "👥 Employee Management":
                                 st.error(f"❌ Update failed: {e}")
 
     # --------------------------------------------------------------------------
-    # VIEW 3: ASSIGN PROJECT (2-COLUMN RESOURCE ALLOCATION WORKSPACE)
+    # VIEW 3: ASSIGN PROJECT (LOADS DETAILS ONLY WHEN EMPCODE ENTERED)
     # --------------------------------------------------------------------------
     elif emp_action == "📌 Assign Project":
         render_action_banner(
             "📌 Project Staffing & Assignments",
-            "Assign active employees to projects or update their project role, with live verification of their current workload.",
+            "Enter an Employee Code to inspect their current assignments and allocate them to a project.",
         )
 
         projects_list = load_projects()
@@ -1232,13 +1218,11 @@ elif nav_section == "👥 Employee Management":
                 st.subheader("Assign Employee")
                 assign_emp_code = st.text_input(
                     "Employee Code",
-                    value=st.session_state.selected_emp_code,
+                    value="",
                     placeholder="e.g., EMP199999",
                     key="assign_emp_lookup",
                 )
                 clean_assign = (assign_emp_code or "").strip().upper()
-                if EMP_CODE_PATTERN.match(clean_assign):
-                    st.session_state.selected_emp_code = clean_assign
 
                 if not is_admin:
                     st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to assign projects.")
@@ -1284,25 +1268,28 @@ elif nav_section == "👥 Employee Management":
         with proj_col2:
             with st.container(border=True):
                 st.subheader("Assigned Projects")
-                snap = render_employee_snapshot_card(st.session_state.selected_emp_code)
-                if snap:
-                    roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
-                    if roster_df.empty:
-                        st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
-                    else:
-                        display_cols = [
-                            c
-                            for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
-                            if c in roster_df.columns
-                        ]
-                        st.dataframe(
-                            roster_df[display_cols] if display_cols else roster_df,
-                            use_container_width=True,
-                            hide_index=True,
-                        )
+                if not clean_assign:
+                    st.caption("Enter an Employee Code on the left to view their profile and assigned projects.")
+                else:
+                    snap = render_employee_snapshot_card(clean_assign)
+                    if snap:
+                        roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
+                        if roster_df.empty:
+                            st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
+                        else:
+                            display_cols = [
+                                c
+                                for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
+                                if c in roster_df.columns
+                            ]
+                            st.dataframe(
+                                roster_df[display_cols] if display_cols else roster_df,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
 
     # --------------------------------------------------------------------------
-    # VIEW 4: ONBOARD EMPLOYEE (FOCUSED SINGLE-TASK FORM)
+    # VIEW 4: ONBOARD EMPLOYEE
     # --------------------------------------------------------------------------
     elif emp_action == "➕ Onboard Employee":
         render_action_banner(
@@ -1368,25 +1355,24 @@ elif nav_section == "👥 Employee Management":
                                     gender=gender,
                                 )
                                 emp_mgr.create_employee(new_emp)
-                                st.session_state.selected_emp_code = clean_new_code
                                 st.cache_data.clear()
-                                st.success(f"✅ Employee `{clean_new_code}` onboarded and set as active selection!")
+                                st.success(f"✅ Employee `{clean_new_code}` onboarded and active!")
                             except Exception as e:
                                 st.error(f"❌ Error onboarding employee: {e}")
 
     # --------------------------------------------------------------------------
-    # VIEW 5: OFFBOARD EMPLOYEE (CONTEXTUAL SNAPSHOT + CONFIRMATION FORM)
+    # VIEW 5: OFFBOARD EMPLOYEE (LOADS PROFILE ONLY WHEN EMPCODE ENTERED)
     # --------------------------------------------------------------------------
     elif emp_action == "🚫 Offboard Employee":
         render_action_banner(
             "🚫 Offboard Employee",
-            "Verify the employee's active profile below before closing their assignment and marking their status as Terminated.",
+            "Enter an Employee Code to verify their active profile before closing their assignment and marking them as Terminated.",
         )
 
         with st.container(border=True):
             term_code = st.text_input(
                 "Employee Code to Offboard",
-                value=st.session_state.selected_emp_code,
+                value="",
                 placeholder="e.g., EMP200001",
                 key="offboard_emp_lookup",
             )
