@@ -14,82 +14,298 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# MODERN UI STYLING
+# EXECUTIVE SAAS UI STYLING & SELF-CONTAINED INDIGO THEME
 # ==============================================================================
 st.markdown(
     """
     <style>
+        #MainMenu { visibility: hidden; }
+        footer { visibility: hidden; }
         header[data-testid="stHeader"] {
             background: transparent;
         }
         .block-container {
-            padding-top: 3.5rem;
-            padding-bottom: 2.5rem;
-            max-width: 1400px;
+            padding-top: 2.5rem;
+            padding-bottom: 3rem;
+            max-width: 1420px;
         }
+
+        /* Self-Contained Indigo Brand Theme (No config.toml required) */
+        div.stButton > button[kind="primary"],
+        div[data-testid="stFormSubmitButton"] > button[kind="primary"],
+        div[data-testid="stFormSubmitButton"] > button {
+            background-color: #6366f1 !important;
+            border-color: #6366f1 !important;
+            color: #ffffff !important;
+        }
+        div.stButton > button[kind="primary"]:hover,
+        div[data-testid="stFormSubmitButton"] > button[kind="primary"]:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover {
+            background-color: #4f46e5 !important;
+            border-color: #4f46e5 !important;
+            color: #ffffff !important;
+        }
+        div.stButton > button[kind="primary"]:focus,
+        div[data-testid="stFormSubmitButton"] > button:focus {
+            box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.35) !important;
+        }
+        div.stButton > button[kind="secondary"]:hover {
+            border-color: #6366f1 !important;
+            color: #818cf8 !important;
+        }
+        [data-baseweb="input"]:focus-within,
+        [data-baseweb="select"] > div:focus-within {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 1px #6366f1 !important;
+        }
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            color: #818cf8 !important;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background-color: #6366f1 !important;
+        }
+
+        /* Sidebar Styling */
         section[data-testid="stSidebar"] {
-            border-right: 1px solid rgba(148, 163, 184, 0.18);
+            border-right: 1px solid rgba(148, 163, 184, 0.16);
         }
         section[data-testid="stSidebar"] .block-container {
-            padding-top: 1.5rem;
+            padding-top: 1.4rem;
         }
         .sidebar-brand {
-            padding: 0.75rem 0.9rem;
-            border-radius: 12px;
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.9));
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            margin-bottom: 1rem;
+            padding: 1rem 1.05rem;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(14, 165, 233, 0.10));
+            border: 1px solid rgba(99, 102, 241, 0.30);
+            margin-bottom: 1.15rem;
         }
         .sidebar-brand-title {
-            font-size: 1.05rem;
+            font-size: 1.08rem;
             font-weight: 700;
+            letter-spacing: -0.01em;
             margin: 0;
         }
         .sidebar-brand-sub {
-            color: #94a3b8;
-            font-size: 0.76rem;
-            margin-top: 0.15rem;
+            opacity: 0.72;
+            font-size: 0.78rem;
+            margin-top: 0.2rem;
         }
-        .banner-title {
-            font-size: 1.5rem;
+        .sidebar-section-label {
+            font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: -0.02em;
-            line-height: 1.25;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            opacity: 0.6;
+            margin: 0.4rem 0 0.5rem 0.2rem;
+        }
+
+        /* Top Header & User Profile Pill */
+        .page-header-title {
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            line-height: 1.2;
             margin: 0;
         }
+        .page-header-sub {
+            opacity: 0.72;
+            font-size: 0.86rem;
+            margin-top: 0.25rem;
+        }
         .user-pill {
-            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: center;
             line-height: 1.35;
         }
         .user-pill .name {
-            font-weight: 600;
-            font-size: 0.95rem;
+            font-weight: 650;
+            font-size: 0.94rem;
         }
         .user-pill .meta {
-            color: #94a3b8;
-            font-size: 0.8rem;
+            opacity: 0.75;
+            font-size: 0.79rem;
         }
         .role-badge {
             display: inline-block;
-            padding: 0.1rem 0.5rem;
+            padding: 0.12rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            background: rgba(99, 102, 241, 0.18);
+            color: #a5b4fc;
+            border: 1px solid rgba(99, 102, 241, 0.38);
+            margin-left: 0.35rem;
+        }
+        .role-badge.analyst {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+
+        /* Executive KPI Cards */
+        .kpi-card {
+            background: var(--secondary-background-color);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 14px;
+            padding: 1.15rem 1.25rem;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(99, 102, 241, 0.45);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+        }
+        .kpi-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent, #6366f1);
+        }
+        .kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.55rem;
+        }
+        .kpi-label {
+            font-size: 0.78rem;
+            font-weight: 650;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            opacity: 0.72;
+        }
+        .kpi-icon {
+            font-size: 1.05rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 8px;
+            background: rgba(148, 163, 184, 0.12);
+        }
+        .kpi-value {
+            font-size: 1.7rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.15;
+        }
+        .kpi-foot {
+            font-size: 0.76rem;
+            opacity: 0.65;
+            margin-top: 0.4rem;
+        }
+
+        /* Contextual Employee Profile Snapshot Card */
+        .emp-snapshot {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.10), rgba(15, 23, 42, 0.25));
+            border: 1px solid rgba(99, 102, 241, 0.28);
+            margin: 0.5rem 0 1rem 0;
+        }
+        .emp-identity {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+        .emp-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(99, 102, 241, 0.22);
+            border: 1px solid rgba(99, 102, 241, 0.45);
+            color: #c7d2fe;
+            font-weight: 800;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .emp-name {
+            font-size: 1.05rem;
+            font-weight: 750;
+            line-height: 1.2;
+        }
+        .emp-sub {
+            font-size: 0.8rem;
+            opacity: 0.75;
+            margin-top: 0.18rem;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 0.12rem 0.55rem;
             border-radius: 999px;
             font-size: 0.72rem;
+            font-weight: 700;
+            margin-left: 0.45rem;
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .status-pill.terminated {
+            background: rgba(244, 63, 94, 0.16);
+            color: #fb7185;
+            border-color: rgba(244, 63, 94, 0.35);
+        }
+        .emp-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+        .emp-stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .emp-stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            opacity: 0.65;
             font-weight: 600;
-            background: rgba(56, 189, 248, 0.16);
-            color: #38bdf8;
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            margin-left: 0.3rem;
         }
-        [data-testid="stMetric"] {
-            background: rgba(30, 41, 59, 0.45);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+        .emp-stat-val {
+            font-size: 0.92rem;
+            font-weight: 700;
+            margin-top: 0.12rem;
+        }
+
+        /* Section Banner */
+        .action-banner {
+            padding: 0.85rem 1.1rem;
             border-radius: 12px;
-            padding: 0.95rem 1.1rem;
-            transition: transform 0.15s ease, border-color 0.15s ease;
+            background: rgba(99, 102, 241, 0.09);
+            border-left: 4px solid #6366f1;
+            margin-bottom: 1rem;
         }
-        [data-testid="stMetric"]:hover {
-            transform: translateY(-2px);
-            border-color: rgba(56, 189, 248, 0.45);
+        .action-banner-title {
+            font-weight: 700;
+            font-size: 1.05rem;
+            margin: 0;
+        }
+        .action-banner-desc {
+            opacity: 0.78;
+            font-size: 0.84rem;
+            margin-top: 0.15rem;
+        }
+
+        div.stButton > button, div.stFormSubmitButton > button {
+            border-radius: 10px;
+            font-weight: 600;
+            transition: all 0.15s ease;
+        }
+        [data-testid="stDataFrame"] {
+            border-radius: 10px;
+            overflow: hidden;
         }
     </style>
     """,
@@ -98,7 +314,7 @@ st.markdown(
 
 
 # ==============================================================================
-# AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
+# AUTHENTICATION & SESSION STATE
 # ==============================================================================
 def _get_auth_users() -> dict:
     try:
@@ -120,24 +336,47 @@ def _get_auth_users() -> dict:
     }
 
 
+def init_session_state():
+    defaults = {
+        "authenticated": False,
+        "username": None,
+        "role": None,
+        "display_name": None,
+        "selected_emp_code": "EMP199999",
+    }
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
+
+
 def enforce_authentication():
-    if "authenticated" not in st.session_state:
-        st.session_state.authenticated = False
-        st.session_state.username = None
-        st.session_state.role = None
-        st.session_state.display_name = None
+    init_session_state()
 
     if not st.session_state.authenticated:
-        _, center_col, _ = st.columns([1, 1.25, 1])
+        st.write("")
+        _, center_col, _ = st.columns([1.05, 1.2, 1.05])
         with center_col:
             with st.container(border=True):
-                st.markdown("## 🔐 Enterprise People Analytics")
-                st.caption("Sign in to access workforce metrics, department trends, and employee records.")
+                st.markdown(
+                    """
+                    <div style="text-align:center; padding: 0.5rem 0 0.75rem 0;">
+                        <div style="font-size: 2.2rem; margin-bottom: 0.3rem;">📊</div>
+                        <div style="font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em;">
+                            Enterprise People Analytics
+                        </div>
+                        <div style="opacity: 0.72; font-size: 0.86rem; margin-top: 0.25rem;">
+                            Workforce Intelligence, Career Progression & Project Staffing
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
-                with st.form("login_form"):
-                    username = st.text_input("Username", placeholder="Enter username")
-                    password = st.text_input("Password", type="password", placeholder="Enter password")
-                    submitted = st.form_submit_button("Sign In", use_container_width=True, type="primary")
+                with st.form("login_form", border=False):
+                    username = st.text_input("Username", placeholder="Enter your username")
+                    password = st.text_input("Password", type="password", placeholder="Enter your password")
+                    st.write("")
+                    submitted = st.form_submit_button("Sign In to Workspace", use_container_width=True, type="primary")
 
                     if submitted:
                         clean_user = (username or "").strip()
@@ -162,25 +401,31 @@ def enforce_authentication():
                             else:
                                 st.error("❌ Invalid username or password. Please verify your credentials.")
 
-                st.info("💡 **Demo Accounts:** `admin` / `Admin@2026` (Full Access) | `analyst` / `Analyst@2026` (Read-Only)")
+                st.caption("Demo Access — **Admin:** `admin` / `Admin@2026`  •  **Read-Only:** `analyst` / `Analyst@2026`")
         st.stop()
 
 
-def render_top_header():
-    col_title, col_user, col_logout = st.columns([6.3, 2.5, 1.2], vertical_alignment="center")
+def render_top_header(subtitle: str):
+    col_title, col_user, col_logout = st.columns([6.2, 2.6, 1.2], vertical_alignment="center")
 
     with col_title:
         st.markdown(
-            '<div class="banner-title">📊 Enterprise People & Performance Analytics</div>',
+            f"""
+            <div>
+                <div class="page-header-title">📊 Enterprise People & Performance Analytics</div>
+                <div class="page-header-sub">{subtitle}</div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
 
+    badge_cls = "role-badge analyst" if st.session_state.role == "Analyst" else "role-badge"
     with col_user:
         st.markdown(
             f"""
             <div class="user-pill">
                 <div class="name">👤 {st.session_state.display_name}</div>
-                <div class="meta">@{st.session_state.username} <span class="role-badge">{st.session_state.role}</span></div>
+                <div class="meta">@{st.session_state.username} <span class="{badge_cls}">{st.session_state.role}</span></div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -198,7 +443,6 @@ def render_top_header():
 
 
 enforce_authentication()
-render_top_header()
 
 # ==============================================================================
 # VALIDATION RULES & CONSTRAINTS
@@ -427,7 +671,7 @@ def validate_terminate_form(emp_code: str, emp_mgr: EmployeeManager) -> list[str
 
 
 # ==============================================================================
-# CACHED DATA ACCESS & SERVICES
+# CACHED DATA ACCESS & VISUAL HELPERS
 # ==============================================================================
 @st.cache_resource
 def get_services():
@@ -468,6 +712,85 @@ def load_projects():
     return emp_mgr.get_projects()
 
 
+def get_employee_snapshot(emp_code: str) -> dict | None:
+    """Fetches a single employee's current profile for contextual snapshot cards."""
+    clean_code = (emp_code or "").strip().upper()
+    if not EMP_CODE_PATTERN.match(clean_code):
+        return None
+
+    df = emp_mgr.search_employees(search_term=clean_code, department="All", limit=10)
+    if not df.empty and "emp_code" in df.columns:
+        exact = df[df["emp_code"].str.upper() == clean_code]
+        if not exact.empty:
+            row = exact.iloc[0]
+            return {
+                "emp_code": row["emp_code"],
+                "full_name": f"{row['first_name']} {row['last_name']}",
+                "email": row.get("email", "—"),
+                "department": row.get("department", "—"),
+                "job_role": row.get("job_role", "—"),
+                "job_level": int(row["job_level"]) if row.get("job_level") is not None else 2,
+                "monthly_income": float(row.get("monthly_income", 6000.0)),
+                "employment_status": row.get("employment_status", "Active"),
+                "hire_date": str(row.get("hire_date", "—")),
+            }
+    return None
+
+
+def render_employee_snapshot_card(emp_code: str) -> dict | None:
+    """Renders a compact profile summary card for the selected employee."""
+    clean_code = (emp_code or "").strip().upper()
+    if not clean_code:
+        st.info("ℹ️ Enter an **Employee Code** above to load their profile.")
+        return None
+    if not EMP_CODE_PATTERN.match(clean_code):
+        st.error(f"❌ Invalid format `{clean_code}`. Employee Code must match `EMP` + 6 digits (e.g., `EMP199999`).")
+        return None
+
+    snap = get_employee_snapshot(clean_code)
+    if not snap:
+        st.warning(f"⚠️ No employee record found for `{clean_code}`.")
+        return None
+
+    st.session_state.selected_emp_code = snap["emp_code"]
+    parts = snap["full_name"].split()
+    initials = "".join(p[0].upper() for p in parts[:2]) if parts else "EM"
+    status_cls = "status-pill terminated" if snap["employment_status"] == "Terminated" else "status-pill"
+
+    st.markdown(
+        f"""
+        <div class="emp-snapshot">
+            <div class="emp-identity">
+                <div class="emp-avatar">{initials}</div>
+                <div>
+                    <div class="emp-name">
+                        {snap['full_name']} ({snap['emp_code']})
+                        <span class="{status_cls}">{snap['employment_status']}</span>
+                    </div>
+                    <div class="emp-sub">{snap['email']} • Joined {snap['hire_date']}</div>
+                </div>
+            </div>
+            <div class="emp-stats">
+                <div class="emp-stat-item">
+                    <span class="emp-stat-label">Department</span>
+                    <span class="emp-stat-val">{snap['department']}</span>
+                </div>
+                <div class="emp-stat-item">
+                    <span class="emp-stat-label">Role & Level</span>
+                    <span class="emp-stat-val">{snap['job_role']} (L{snap['job_level']})</span>
+                </div>
+                <div class="emp-stat-item">
+                    <span class="emp-stat-label">Monthly Income</span>
+                    <span class="emp-stat-val">${snap['monthly_income']:,.2f}</span>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    return snap
+
+
 def apply_career_update(emp_code: str, new_dept: str, new_role: str, new_level: int, new_income: float):
     sig = inspect.signature(emp_mgr.update_employee_scd2)
     if len(sig.parameters) >= 5:
@@ -485,17 +808,68 @@ def apply_career_update(emp_code: str, new_dept: str, new_role: str, new_level: 
         )
 
 
-def style_plotly_chart(fig):
+def render_kpi_card(label: str, value: str, subtitle: str, icon: str, accent: str):
+    st.markdown(
+        f"""
+        <div class="kpi-card" style="--accent: {accent};">
+            <div class="kpi-top">
+                <span class="kpi-label">{label}</span>
+                <span class="kpi-icon">{icon}</span>
+            </div>
+            <div class="kpi-value">{value}</div>
+            <div class="kpi-foot">{subtitle}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def style_plotly_chart(fig, y_max: float | None = None, show_legend: bool = False):
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=20, r=20, t=50, b=20),
+        margin=dict(l=16, r=16, t=48, b=16),
         font=dict(size=13),
         hovermode="x unified",
+        showlegend=show_legend,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, title=None),
     )
-    fig.update_xaxes(showgrid=False)
-    fig.update_yaxes(gridcolor="rgba(148, 163, 184, 0.15)")
+    fig.update_coloraxes(showscale=False)
+    fig.update_xaxes(showgrid=False, title=None)
+    fig.update_yaxes(
+        gridcolor="rgba(148, 163, 184, 0.14)",
+        zeroline=False,
+        title=None,
+        range=[0, y_max] if y_max else None,
+    )
     return fig
+
+
+EMPLOYEE_TABLE_CONFIG = {
+    "emp_code": st.column_config.TextColumn("Employee Code", width="small"),
+    "first_name": st.column_config.TextColumn("First Name"),
+    "last_name": st.column_config.TextColumn("Last Name"),
+    "full_name": st.column_config.TextColumn("Employee Name"),
+    "email": st.column_config.TextColumn("Email Address"),
+    "department": st.column_config.TextColumn("Department"),
+    "department_name": st.column_config.TextColumn("Department"),
+    "job_role": st.column_config.TextColumn("Job Role"),
+    "job_level": st.column_config.NumberColumn("Level", format="L%d", width="small"),
+    "monthly_income": st.column_config.NumberColumn("Monthly Income", format="$%,.2f"),
+    "employment_status": st.column_config.TextColumn("Status", width="small"),
+    "hire_date": st.column_config.DateColumn("Hire Date"),
+    "start_date": st.column_config.DateColumn("Effective From"),
+    "end_date": st.column_config.DateColumn("Effective To"),
+    "version_num": st.column_config.NumberColumn("Version", format="v%d", width="small"),
+    "is_current": st.column_config.CheckboxColumn("Active", width="small"),
+}
+
+ANALYTICS_TABLE_CONFIG = {
+    "Avg_Income": st.column_config.NumberColumn("Avg Monthly Income", format="$%,.2f"),
+    "Avg_KPI": st.column_config.ProgressColumn("Avg KPI Score", min_value=0, max_value=100, format="%.2f"),
+    "Avg_Attrition_Risk": st.column_config.NumberColumn("Attrition Risk", format="%.2f%%"),
+    "Dept_Rank": st.column_config.NumberColumn("Rank", format="#%d", width="small"),
+}
 
 
 # ==============================================================================
@@ -512,6 +886,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    st.markdown('<div class="sidebar-section-label">Workspace</div>', unsafe_allow_html=True)
     nav_section = st.radio(
         "Navigation",
         [
@@ -525,11 +900,11 @@ with st.sidebar:
     emp_action = None
     if nav_section == "👥 Employee Management":
         st.divider()
-        st.markdown("**Employee Actions**")
+        st.markdown('<div class="sidebar-section-label">Employee Workflows</div>', unsafe_allow_html=True)
         emp_action = st.selectbox(
             "Select Operation",
             [
-                "🔍 Directory & Career History",
+                "🔍 Employee Directory",
                 "🔄 Promotion & Transfer",
                 "📌 Assign Project",
                 "➕ Onboard Employee",
@@ -543,12 +918,42 @@ with st.sidebar:
 # SECTION 1: EXECUTIVE OVERVIEW
 # ==============================================================================
 if nav_section == "📈 Executive Overview":
+    render_top_header("Real-time workforce KPIs, compensation benchmarks, and department health")
+
     kpis = load_executive_kpis()
     col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Active Headcount", f"{int(kpis['active_headcount']):,}")
-    col2.metric("Avg Monthly Income", f"${kpis['avg_income']:,.2f}")
-    col3.metric("Avg KPI Score", f"{kpis['avg_kpi']:.2f} / 100")
-    col4.metric("Avg Attrition Risk", f"{kpis['avg_attrition_risk']:.2f}%")
+    with col1:
+        render_kpi_card(
+            "Active Headcount",
+            f"{int(kpis['active_headcount']):,}",
+            "Current active employees",
+            "👥",
+            "#6366f1",
+        )
+    with col2:
+        render_kpi_card(
+            "Avg Monthly Income",
+            f"${kpis['avg_income']:,.2f}",
+            "Across active workforce",
+            "💰",
+            "#10b981",
+        )
+    with col3:
+        render_kpi_card(
+            "Avg KPI Score",
+            f"{kpis['avg_kpi']:.2f} / 100",
+            "Enterprise performance index",
+            "🎯",
+            "#0ea5e9",
+        )
+    with col4:
+        render_kpi_card(
+            "Avg Attrition Risk",
+            f"{kpis['avg_attrition_risk']:.2f}%",
+            "Predicted turnover exposure",
+            "⚠️",
+            "#f43f5e",
+        )
 
     st.write("")
     dept_df = load_department_summary()
@@ -556,47 +961,63 @@ if nav_section == "📈 Executive Overview":
     c1, c2 = st.columns(2)
     with c1:
         with st.container(border=True):
+            max_kpi = float(dept_df["Avg_KPI"].max()) * 1.18 if not dept_df.empty else 100
             fig_kpi = px.bar(
                 dept_df,
                 x="Department",
                 y="Avg_KPI",
-                color="Avg_KPI",
+                color="Department",
+                color_discrete_sequence=["#6366f1", "#0ea5e9", "#14b8a6", "#8b5cf6"],
                 title="Average KPI Score by Department",
-                color_continuous_scale="Blues",
                 text_auto=".2f",
             )
-            st.plotly_chart(style_plotly_chart(fig_kpi), use_container_width=True)
+            fig_kpi.update_traces(textposition="outside", marker_line_width=0)
+            st.plotly_chart(style_plotly_chart(fig_kpi, y_max=max_kpi), use_container_width=True)
 
     with c2:
         with st.container(border=True):
+            max_risk = float(dept_df["Avg_Attrition_Risk"].max()) * 1.22 if not dept_df.empty else 100
             fig_risk = px.bar(
                 dept_df,
                 x="Department",
                 y="Avg_Attrition_Risk",
-                color="Avg_Attrition_Risk",
+                color="Department",
+                color_discrete_sequence=["#f43f5e", "#fb7185", "#f59e0b", "#ec4899"],
                 title="Average Attrition Risk (%) by Department",
-                color_continuous_scale="Reds",
                 text_auto=".2f",
             )
-            st.plotly_chart(style_plotly_chart(fig_risk), use_container_width=True)
+            fig_risk.update_traces(textposition="outside", marker_line_width=0)
+            st.plotly_chart(style_plotly_chart(fig_risk, y_max=max_risk), use_container_width=True)
 
     with st.container(border=True):
         st.subheader("Department Performance Summary")
-        st.dataframe(dept_df, use_container_width=True, hide_index=True)
+        st.dataframe(
+            dept_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config=ANALYTICS_TABLE_CONFIG,
+        )
 
 # ==============================================================================
 # SECTION 2: DEPARTMENT RANKINGS & QUARTERLY TRENDS
 # ==============================================================================
 elif nav_section == "🏆 Department Rankings & Trends":
+    render_top_header("Top-performing talent leaderboards and multi-quarter KPI trajectories")
+
     with st.container(border=True):
-        header_col, slider_col = st.columns([2, 1], vertical_alignment="center")
+        header_col, slider_col = st.columns([2.2, 1], vertical_alignment="center")
         with header_col:
             st.subheader("🏅 Top Performers by Department")
         with slider_col:
             top_n = st.slider("Top N per Department", min_value=3, max_value=15, value=5)
 
         top_df = load_top_performers(top_n=top_n)
-        st.dataframe(top_df, use_container_width=True, hide_index=True)
+        st.dataframe(
+            top_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config=ANALYTICS_TABLE_CONFIG,
+        )
 
     st.write("")
     with st.container(border=True):
@@ -607,107 +1028,169 @@ elif nav_section == "🏆 Department Rankings & Trends":
             x="Period",
             y="Avg_KPI",
             color="Department",
+            color_discrete_sequence=["#6366f1", "#10b981", "#f59e0b", "#ec4899"],
             markers=True,
         )
         fig_trend.update_traces(line=dict(width=3), marker=dict(size=8))
-        st.plotly_chart(style_plotly_chart(fig_trend), use_container_width=True)
+        st.plotly_chart(style_plotly_chart(fig_trend, show_legend=True), use_container_width=True)
 
 # ==============================================================================
 # SECTION 3: EMPLOYEE MANAGEMENT
 # ==============================================================================
 elif nav_section == "👥 Employee Management":
+    render_top_header("Directory lookup, career progression, project staffing, and employee lifecycle")
+
     available_depts = load_departments()
     is_admin = st.session_state.role == "Admin"
 
-    def render_directory_and_audit():
-        dir_col, hist_col = st.columns([1.25, 1])
-        with dir_col:
-            with st.container(border=True):
-                st.subheader("🔍 Employee Directory")
-                s_col1, s_col2 = st.columns([2, 1])
-                search_term = s_col1.text_input("Search by Employee Code or Name", value="", placeholder="e.g., EMP199999")
-                departments = ["All"] + available_depts
-                selected_dept = s_col2.selectbox("Filter Department", departments)
-
-                clean_search = (search_term or "").strip()
-                if len(clean_search) > 50:
-                    st.error("❌ Search query cannot exceed 50 characters.")
-                else:
-                    results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=25)
-                    st.dataframe(results_df, use_container_width=True, hide_index=True, height=340)
-
-        with hist_col:
-            with st.container(border=True):
-                st.subheader("📜 Career & Compensation History")
-                audit_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="audit_emp_code")
-                clean_audit = (audit_code or "").strip()
-                if not clean_audit:
-                    st.warning("⚠️ Enter an **Employee Code** (e.g., `EMP199999`).")
-                elif not EMP_CODE_PATTERN.match(clean_audit):
-                    st.error(f"❌ Invalid format `{clean_audit}`. Must match `EMP` + 6 digits.")
-                else:
-                    history_df = emp_mgr.get_scd2_history(clean_audit)
-                    if history_df.empty:
-                        st.info(f"ℹ️ No career history records found for `{clean_audit}`.")
-                    else:
-                        st.dataframe(history_df, use_container_width=True, hide_index=True, height=340)
+    def render_action_banner(title: str, desc: str):
+        st.markdown(
+            f"""
+            <div class="action-banner">
+                <div class="action-banner-title">{title}</div>
+                <div class="action-banner-desc">{desc}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # --------------------------------------------------------------------------
-    # ACTION 1: DIRECTORY & CAREER HISTORY
+    # VIEW 1: DEDICATED FULL-WIDTH EMPLOYEE DIRECTORY + TABBED RECORDS
     # --------------------------------------------------------------------------
-    if emp_action == "🔍 Directory & Career History":
-        render_directory_and_audit()
+    if emp_action == "🔍 Employee Directory":
+        with st.container(border=True):
+            st.subheader("🔍 Employee Directory")
+            f_col1, f_col2, f_col3 = st.columns([2, 1, 1.4])
+            search_term = f_col1.text_input(
+                "Search by Employee Code or Name",
+                value="",
+                placeholder="e.g., EMP199999 or Connor",
+            )
+            selected_dept = f_col2.selectbox("Department", ["All"] + available_depts)
+
+            clean_search = (search_term or "").strip()
+            results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=30)
+
+            if not clean_search and not results_df.empty and "emp_code" in results_df.columns:
+                results_df = results_df[results_df["emp_code"].str.match(r"^EMP\d{6}$", na=False)]
+
+            quick_options = {}
+            if not results_df.empty:
+                for _, r in results_df.iterrows():
+                    label = f"{r['emp_code']} — {r['first_name']} {r['last_name']}"
+                    quick_options[label] = r["emp_code"]
+
+            current_code = st.session_state.selected_emp_code
+            if current_code not in quick_options.values():
+                quick_options = {f"{current_code} (Selected)": current_code, **quick_options}
+
+            option_labels = list(quick_options.keys())
+            default_idx = next(
+                (i for i, lbl in enumerate(option_labels) if quick_options[lbl] == current_code),
+                0,
+            )
+            chosen_emp_label = f_col3.selectbox("Inspect Employee", option_labels, index=default_idx)
+            st.session_state.selected_emp_code = quick_options[chosen_emp_label]
+
+            if len(clean_search) > 50:
+                st.error("❌ Search query cannot exceed 50 characters.")
+            else:
+                st.dataframe(
+                    results_df,
+                    use_container_width=True,
+                    hide_index=True,
+                    height=310,
+                    column_config=EMPLOYEE_TABLE_CONFIG,
+                )
+
         st.write("")
         with st.container(border=True):
-            st.subheader("📋 Employee Project Roster")
-            roster_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="dir_roster_code")
-            clean_roster = (roster_code or "").strip()
-            if not clean_roster:
-                st.warning("⚠️ Enter an **Employee Code** to view assigned projects.")
-            elif not EMP_CODE_PATTERN.match(clean_roster):
-                st.error(f"❌ Invalid format `{clean_roster}`. Employee Code must match `EMP` + 6 digits.")
-            else:
-                roster_df = emp_mgr.get_employee_projects(clean_roster)
-                if roster_df.empty:
-                    st.info(f"ℹ️ No projects currently assigned to `{clean_roster}`.")
-                else:
-                    st.dataframe(roster_df, use_container_width=True, hide_index=True)
+            st.subheader("👤 Selected Employee Records")
+            snap = render_employee_snapshot_card(st.session_state.selected_emp_code)
+
+            if snap:
+                hist_tab, proj_tab = st.tabs(["📜 Career & Compensation History", "📋 Assigned Projects"])
+
+                with hist_tab:
+                    history_df = emp_mgr.get_scd2_history(snap["emp_code"])
+                    if history_df.empty:
+                        st.info(f"ℹ️ No career history records found for `{snap['emp_code']}`.")
+                    else:
+                        st.dataframe(
+                            history_df,
+                            use_container_width=True,
+                            hide_index=True,
+                            column_config=EMPLOYEE_TABLE_CONFIG,
+                        )
+
+                with proj_tab:
+                    roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
+                    if roster_df.empty:
+                        st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
+                    else:
+                        display_cols = [
+                            c
+                            for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
+                            if c in roster_df.columns
+                        ]
+                        st.dataframe(
+                            roster_df[display_cols] if display_cols else roster_df,
+                            use_container_width=True,
+                            hide_index=True,
+                        )
 
     # --------------------------------------------------------------------------
-    # ACTION 2: PROMOTION & TRANSFER
+    # VIEW 2: PROMOTION & TRANSFER (CONTEXTUAL SNAPSHOT + SINGLE FORM)
     # --------------------------------------------------------------------------
     elif emp_action == "🔄 Promotion & Transfer":
+        render_action_banner(
+            "🔄 Promotion & Department Transfer",
+            "Look up an employee to verify their current profile, then record a promotion, department move, or salary adjustment.",
+        )
+
         with st.container(border=True):
-            st.subheader("🔄 Promotion & Department Transfer")
+            target_code = st.text_input(
+                "Employee Code",
+                value=st.session_state.selected_emp_code,
+                placeholder="e.g., EMP199999",
+                key="promo_emp_lookup",
+            )
+            snap = render_employee_snapshot_card(target_code)
+
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to record promotions or department transfers.")
-            else:
-                with st.form("career_update_form"):
-                    r1_c1, r1_c2, r1_c3 = st.columns(3)
-                    target_code = r1_c1.text_input("Employee Code", value="EMP199999", placeholder="EMP199999")
-                    new_dept = r1_c2.selectbox("New Department", available_depts)
-                    new_role = r1_c3.selectbox("New Job Role", VALID_ROLES)
+            elif snap:
+                default_dept_idx = available_depts.index(snap["department"]) if snap["department"] in available_depts else 0
+                default_role_idx = VALID_ROLES.index(snap["job_role"]) if snap["job_role"] in VALID_ROLES else 0
+                default_lvl_idx = VALID_JOB_LEVELS.index(snap["job_level"]) if snap["job_level"] in VALID_JOB_LEVELS else 2
+                default_income = min(max(float(snap["monthly_income"]), 1000.0), 25000.0)
+
+                with st.form("career_update_form", border=False):
+                    r1_c1, r1_c2 = st.columns(2)
+                    new_dept = r1_c1.selectbox("New Department", available_depts, index=default_dept_idx)
+                    new_role = r1_c2.selectbox("New Job Role", VALID_ROLES, index=default_role_idx)
 
                     r2_c1, r2_c2 = st.columns(2)
                     new_level = r2_c1.selectbox(
                         "New Job Level",
                         VALID_JOB_LEVELS,
-                        index=2,
+                        index=default_lvl_idx,
                         format_func=lambda lvl: f"Level {lvl} (${LEVEL_SALARY_BOUNDS[lvl][0]:,.0f}–${LEVEL_SALARY_BOUNDS[lvl][1]:,.0f})",
                     )
                     new_income = r2_c2.number_input(
                         "New Monthly Income ($)",
                         min_value=1000.0,
                         max_value=25000.0,
-                        value=9500.0,
+                        value=default_income,
                         step=250.0,
                     )
 
+                    st.write("")
                     submitted = st.form_submit_button("Save Career Change", type="primary", use_container_width=True)
 
                     if submitted:
                         career_errors = validate_career_update_form(
-                            target_code, new_dept, available_depts, new_role, int(new_level), float(new_income), emp_mgr
+                            snap["emp_code"], new_dept, available_depts, new_role, int(new_level), float(new_income), emp_mgr
                         )
                         if career_errors:
                             for err in career_errors:
@@ -715,7 +1198,7 @@ elif nav_section == "👥 Employee Management":
                         else:
                             try:
                                 apply_career_update(
-                                    target_code.strip(),
+                                    snap["emp_code"],
                                     new_dept,
                                     new_role.strip(),
                                     int(new_level),
@@ -723,38 +1206,50 @@ elif nav_section == "👥 Employee Management":
                                 )
                                 st.cache_data.clear()
                                 st.success(
-                                    f"✅ Career change saved for `{target_code.strip()}` (Level {int(new_level)} • {new_role} • {new_dept})!"
+                                    f"✅ Career change saved for `{snap['emp_code']}` (Level {int(new_level)} • {new_role} • {new_dept})!"
                                 )
                             except Exception as e:
                                 st.error(f"❌ Update failed: {e}")
 
-        st.write("")
-        render_directory_and_audit()
-
     # --------------------------------------------------------------------------
-    # ACTION 3: ASSIGN PROJECT
+    # VIEW 3: ASSIGN PROJECT (2-COLUMN RESOURCE ALLOCATION WORKSPACE)
     # --------------------------------------------------------------------------
     elif emp_action == "📌 Assign Project":
+        render_action_banner(
+            "📌 Project Staffing & Assignments",
+            "Assign active employees to projects or update their project role, with live verification of their current workload.",
+        )
+
         projects_list = load_projects()
         project_options = {
             f"{p['project_code']} — {p['project_name']} ({p['status']})": p["project_code"]
             for p in projects_list
         }
 
-        proj_col1, proj_col2 = st.columns([1, 1.25])
+        proj_col1, proj_col2 = st.columns([1, 1.35])
         with proj_col1:
             with st.container(border=True):
-                st.subheader("📌 Assign Employee to Project")
+                st.subheader("Assign Employee")
+                assign_emp_code = st.text_input(
+                    "Employee Code",
+                    value=st.session_state.selected_emp_code,
+                    placeholder="e.g., EMP199999",
+                    key="assign_emp_lookup",
+                )
+                clean_assign = (assign_emp_code or "").strip().upper()
+                if EMP_CODE_PATTERN.match(clean_assign):
+                    st.session_state.selected_emp_code = clean_assign
+
                 if not is_admin:
                     st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to assign projects.")
                 elif not project_options:
                     st.info("ℹ️ No projects available for assignment.")
                 else:
-                    with st.form("project_assign_form"):
-                        assign_emp_code = st.text_input("Employee Code", value="EMP199999", placeholder="e.g., EMP199999")
+                    with st.form("project_assign_form", border=False):
                         selected_proj_label = st.selectbox("Project", list(project_options.keys()))
                         project_role = st.selectbox("Project Role", VALID_PROJECT_ROLES)
 
+                        st.write("")
                         if st.form_submit_button("Assign Project", type="primary", use_container_width=True):
                             chosen_proj_code = project_options[selected_proj_label]
                             assign_errors = validate_project_assignment_form(
@@ -770,51 +1265,56 @@ elif nav_section == "👥 Employee Management":
                             else:
                                 try:
                                     action = emp_mgr.assign_employee_to_project(
-                                        assign_emp_code.strip(),
+                                        clean_assign,
                                         chosen_proj_code,
                                         project_role,
                                     )
                                     st.cache_data.clear()
                                     if action == "updated":
                                         st.success(
-                                            f"✅ Updated `{assign_emp_code.strip()}` on project `{chosen_proj_code}` to **{project_role}**!"
+                                            f"✅ Updated `{clean_assign}` on `{chosen_proj_code}` to **{project_role}**!"
                                         )
                                     else:
                                         st.success(
-                                            f"✅ Assigned `{assign_emp_code.strip()}` to project `{chosen_proj_code}` as **{project_role}**!"
+                                            f"✅ Assigned `{clean_assign}` to `{chosen_proj_code}` as **{project_role}**!"
                                         )
                                 except Exception as e:
                                     st.error(f"❌ Project assignment failed: {e}")
 
         with proj_col2:
             with st.container(border=True):
-                st.subheader("📋 Employee Project Roster")
-                roster_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="proj_roster_code")
-                clean_roster = (roster_code or "").strip()
-                if not clean_roster:
-                    st.warning("⚠️ Enter an **Employee Code** to view assigned projects.")
-                elif not EMP_CODE_PATTERN.match(clean_roster):
-                    st.error(f"❌ Invalid format `{clean_roster}`. Employee Code must match `EMP` + 6 digits.")
-                else:
-                    roster_df = emp_mgr.get_employee_projects(clean_roster)
+                st.subheader("Assigned Projects")
+                snap = render_employee_snapshot_card(st.session_state.selected_emp_code)
+                if snap:
+                    roster_df = emp_mgr.get_employee_projects(snap["emp_code"])
                     if roster_df.empty:
-                        st.info(f"ℹ️ No projects currently assigned to `{clean_roster}`.")
+                        st.info(f"ℹ️ No projects currently assigned to `{snap['emp_code']}`.")
                     else:
-                        st.dataframe(roster_df, use_container_width=True, hide_index=True)
-
-        st.write("")
-        render_directory_and_audit()
+                        display_cols = [
+                            c
+                            for c in ["Project Code", "Project Name", "Department", "Project Role", "Assigned Date", "Project Status"]
+                            if c in roster_df.columns
+                        ]
+                        st.dataframe(
+                            roster_df[display_cols] if display_cols else roster_df,
+                            use_container_width=True,
+                            hide_index=True,
+                        )
 
     # --------------------------------------------------------------------------
-    # ACTION 4: ONBOARD EMPLOYEE
+    # VIEW 4: ONBOARD EMPLOYEE (FOCUSED SINGLE-TASK FORM)
     # --------------------------------------------------------------------------
     elif emp_action == "➕ Onboard Employee":
+        render_action_banner(
+            "➕ Onboard New Employee",
+            "Create a new employee profile with department placement, role assignment, and level-aligned compensation.",
+        )
+
         with st.container(border=True):
-            st.subheader("➕ Onboard New Employee")
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to onboard new employees.")
             else:
-                with st.form("create_emp_form"):
+                with st.form("create_emp_form", border=False):
                     c1, c2, c3 = st.columns(3)
                     new_code = c1.text_input("Employee Code", placeholder="EMP200001")
                     fname = c2.text_input("First Name", placeholder="Aarav")
@@ -835,6 +1335,7 @@ elif nav_section == "👥 Employee Management":
                     income = c8.number_input("Monthly Income ($)", min_value=1000.0, max_value=25000.0, value=6000.0, step=250.0)
                     gender = c9.selectbox("Gender", VALID_GENDERS)
 
+                    st.write("")
                     if st.form_submit_button("Onboard Employee", type="primary", use_container_width=True):
                         onboard_errors = validate_onboarding_form(
                             new_code,
@@ -854,8 +1355,9 @@ elif nav_section == "👥 Employee Management":
                                 st.error(err)
                         else:
                             try:
+                                clean_new_code = new_code.strip().upper()
                                 new_emp = Employee(
-                                    emp_code=new_code.strip(),
+                                    emp_code=clean_new_code,
                                     first_name=fname.strip(),
                                     last_name=lname.strip(),
                                     email=email.strip(),
@@ -866,39 +1368,46 @@ elif nav_section == "👥 Employee Management":
                                     gender=gender,
                                 )
                                 emp_mgr.create_employee(new_emp)
+                                st.session_state.selected_emp_code = clean_new_code
                                 st.cache_data.clear()
-                                st.success(f"✅ Employee `{new_code.strip()}` onboarded and active!")
+                                st.success(f"✅ Employee `{clean_new_code}` onboarded and set as active selection!")
                             except Exception as e:
                                 st.error(f"❌ Error onboarding employee: {e}")
 
-        st.write("")
-        render_directory_and_audit()
-
     # --------------------------------------------------------------------------
-    # ACTION 5: OFFBOARD EMPLOYEE
+    # VIEW 5: OFFBOARD EMPLOYEE (CONTEXTUAL SNAPSHOT + CONFIRMATION FORM)
     # --------------------------------------------------------------------------
     elif emp_action == "🚫 Offboard Employee":
+        render_action_banner(
+            "🚫 Offboard Employee",
+            "Verify the employee's active profile below before closing their assignment and marking their status as Terminated.",
+        )
+
         with st.container(border=True):
-            st.subheader("🚫 Offboard Employee")
+            term_code = st.text_input(
+                "Employee Code to Offboard",
+                value=st.session_state.selected_emp_code,
+                placeholder="e.g., EMP200001",
+                key="offboard_emp_lookup",
+            )
+            snap = render_employee_snapshot_card(term_code)
+
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to offboard employees.")
-            else:
-                with st.form("terminate_emp_form"):
-                    term_code = st.text_input("Employee Code to Offboard", placeholder="EMP200001")
-                    if st.form_submit_button("Offboard Employee", type="primary", use_container_width=True):
-                        term_errors = validate_terminate_form(term_code, emp_mgr)
+            elif snap:
+                with st.form("terminate_emp_form", border=False):
+                    st.write("")
+                    if st.form_submit_button("Confirm Offboarding", type="primary", use_container_width=True):
+                        term_errors = validate_terminate_form(snap["emp_code"], emp_mgr)
                         if term_errors:
                             for err in term_errors:
                                 st.error(err)
                         else:
                             try:
-                                emp_mgr.delete_employee(term_code.strip())
+                                emp_mgr.delete_employee(snap["emp_code"])
                                 st.cache_data.clear()
                                 st.warning(
-                                    f"⚠️ Employee `{term_code.strip()}` has been offboarded and marked as Terminated."
+                                    f"⚠️ Employee `{snap['emp_code']}` ({snap['full_name']}) has been offboarded and marked as Terminated."
                                 )
                             except Exception as e:
                                 st.error(f"❌ Offboarding failed: {e}")
-
-        st.write("")
-        render_directory_and_audit()
