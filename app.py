@@ -10,7 +10,7 @@ st.set_page_config(
     page_title="Enterprise People & Performance Analytics",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 # ==============================================================================
@@ -19,14 +19,36 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-        /* Keep Streamlit toolbar transparent and give content proper top clearance */
         header[data-testid="stHeader"] {
             background: transparent;
         }
         .block-container {
-            padding-top: 3.75rem;
+            padding-top: 3.5rem;
             padding-bottom: 2.5rem;
             max-width: 1400px;
+        }
+        section[data-testid="stSidebar"] {
+            border-right: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        section[data-testid="stSidebar"] .block-container {
+            padding-top: 1.5rem;
+        }
+        .sidebar-brand {
+            padding: 0.75rem 0.9rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.9));
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            margin-bottom: 1rem;
+        }
+        .sidebar-brand-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin: 0;
+        }
+        .sidebar-brand-sub {
+            color: #94a3b8;
+            font-size: 0.76rem;
+            margin-top: 0.15rem;
         }
         .banner-title {
             font-size: 1.5rem;
@@ -34,11 +56,6 @@ st.markdown(
             letter-spacing: -0.02em;
             line-height: 1.25;
             margin: 0;
-        }
-        .banner-sub {
-            color: #94a3b8;
-            font-size: 0.85rem;
-            margin-top: 0.2rem;
         }
         .user-pill {
             text-align: right;
@@ -63,7 +80,6 @@ st.markdown(
             border: 1px solid rgba(56, 189, 248, 0.35);
             margin-left: 0.3rem;
         }
-        /* Polished Metric Cards */
         [data-testid="stMetric"] {
             background: rgba(30, 41, 59, 0.45);
             border: 1px solid rgba(148, 163, 184, 0.18);
@@ -74,17 +90,6 @@ st.markdown(
         [data-testid="stMetric"]:hover {
             transform: translateY(-2px);
             border-color: rgba(56, 189, 248, 0.45);
-        }
-        /* Clean Tabs */
-        .stTabs [data-baseweb="tab-list"] {
-            gap: 0.5rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-            padding-bottom: 0.25rem;
-        }
-        .stTabs [data-baseweb="tab"] {
-            border-radius: 8px 8px 0 0;
-            padding: 0.5rem 1rem;
-            font-weight: 600;
         }
     </style>
     """,
@@ -127,10 +132,10 @@ def enforce_authentication():
         with center_col:
             with st.container(border=True):
                 st.markdown("## 🔐 Enterprise People Analytics")
-                st.caption("Sign in to access workforce metrics, department trends, and employee lifecycle records.")
+                st.caption("Sign in to access workforce metrics, department trends, and employee records.")
 
                 with st.form("login_form"):
-                    username = st.text_input("Username", placeholder="Enter username (admin or analyst)")
+                    username = st.text_input("Username", placeholder="Enter username")
                     password = st.text_input("Password", type="password", placeholder="Enter password")
                     submitted = st.form_submit_button("Sign In", use_container_width=True, type="primary")
 
@@ -166,11 +171,7 @@ def render_top_header():
 
     with col_title:
         st.markdown(
-            """
-            <div>
-                <div class="banner-title">📊 Enterprise People & Performance Analytics</div>
-            </div>
-            """,
+            '<div class="banner-title">📊 Enterprise People & Performance Analytics</div>',
             unsafe_allow_html=True,
         )
 
@@ -337,9 +338,7 @@ def validate_career_update_form(
     if EMP_CODE_PATTERN.match(code_clean):
         hist_df = emp_mgr.get_scd2_history(code_clean)
         if hist_df.empty:
-            errors.append(
-                f"❌ **Employee Code** `{code_clean}` was not found in employee records (valid range: `EMP100000`–`EMP199999`)."
-            )
+            errors.append(f"❌ **Employee Code** `{code_clean}` was not found in employee records.")
         else:
             active_rows = hist_df[hist_df["is_current"] == 1] if "is_current" in hist_df.columns else hist_df
             if active_rows.empty:
@@ -470,7 +469,6 @@ def load_projects():
 
 
 def apply_career_update(emp_code: str, new_dept: str, new_role: str, new_level: int, new_income: float):
-    """Runs SCD2 update and syncs job_level using SQLAlchemy named dict parameters."""
     sig = inspect.signature(emp_mgr.update_employee_scd2)
     if len(sig.parameters) >= 5:
         emp_mgr.update_employee_scd2(emp_code, new_dept, new_role, float(new_income), int(new_level))
@@ -501,18 +499,50 @@ def style_plotly_chart(fig):
 
 
 # ==============================================================================
-# MAIN DASHBOARD TABS
+# LEFT SIDEBAR NAVIGATION
 # ==============================================================================
-tab1, tab2, tab3 = st.tabs([
-    "📈 Executive Overview",
-    "🏆 Department Rankings & Trends",
-    "👥 Employee Management",
-])
+with st.sidebar:
+    st.markdown(
+        """
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-title">🏢 People Analytics</div>
+            <div class="sidebar-brand-sub">Workforce & Performance Portal</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-# ------------------------------------------------------------------------------
-# TAB 1: EXECUTIVE OVERVIEW
-# ------------------------------------------------------------------------------
-with tab1:
+    nav_section = st.radio(
+        "Navigation",
+        [
+            "📈 Executive Overview",
+            "🏆 Department Rankings & Trends",
+            "👥 Employee Management",
+        ],
+        label_visibility="collapsed",
+    )
+
+    emp_action = None
+    if nav_section == "👥 Employee Management":
+        st.divider()
+        st.markdown("**Employee Actions**")
+        emp_action = st.selectbox(
+            "Select Operation",
+            [
+                "🔍 Directory & Career History",
+                "🔄 Promotion & Transfer",
+                "📌 Assign Project",
+                "➕ Onboard Employee",
+                "🚫 Offboard Employee",
+            ],
+            label_visibility="collapsed",
+        )
+
+
+# ==============================================================================
+# SECTION 1: EXECUTIVE OVERVIEW
+# ==============================================================================
+if nav_section == "📈 Executive Overview":
     kpis = load_executive_kpis()
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Active Headcount", f"{int(kpis['active_headcount']):,}")
@@ -554,10 +584,10 @@ with tab1:
         st.subheader("Department Performance Summary")
         st.dataframe(dept_df, use_container_width=True, hide_index=True)
 
-# ------------------------------------------------------------------------------
-# TAB 2: DEPARTMENT RANKINGS & QUARTERLY TRENDS
-# ------------------------------------------------------------------------------
-with tab2:
+# ==============================================================================
+# SECTION 2: DEPARTMENT RANKINGS & QUARTERLY TRENDS
+# ==============================================================================
+elif nav_section == "🏆 Department Rankings & Trends":
     with st.container(border=True):
         header_col, slider_col = st.columns([2, 1], vertical_alignment="center")
         with header_col:
@@ -582,57 +612,97 @@ with tab2:
         fig_trend.update_traces(line=dict(width=3), marker=dict(size=8))
         st.plotly_chart(style_plotly_chart(fig_trend), use_container_width=True)
 
-# ------------------------------------------------------------------------------
-# TAB 3: EMPLOYEE DIRECTORY, CAREER UPDATES, PROJECTS & LIFECYCLE
-# ------------------------------------------------------------------------------
-with tab3:
+# ==============================================================================
+# SECTION 3: EMPLOYEE MANAGEMENT
+# ==============================================================================
+elif nav_section == "👥 Employee Management":
     available_depts = load_departments()
     is_admin = st.session_state.role == "Admin"
 
-    col_left, col_right = st.columns([1.2, 1])
+    def render_directory_and_audit():
+        dir_col, hist_col = st.columns([1.25, 1])
+        with dir_col:
+            with st.container(border=True):
+                st.subheader("🔍 Employee Directory")
+                s_col1, s_col2 = st.columns([2, 1])
+                search_term = s_col1.text_input("Search by Employee Code or Name", value="", placeholder="e.g., EMP199999")
+                departments = ["All"] + available_depts
+                selected_dept = s_col2.selectbox("Filter Department", departments)
 
-    with col_left:
+                clean_search = (search_term or "").strip()
+                if len(clean_search) > 50:
+                    st.error("❌ Search query cannot exceed 50 characters.")
+                else:
+                    results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=25)
+                    st.dataframe(results_df, use_container_width=True, hide_index=True, height=340)
+
+        with hist_col:
+            with st.container(border=True):
+                st.subheader("📜 Career & Compensation History")
+                audit_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="audit_emp_code")
+                clean_audit = (audit_code or "").strip()
+                if not clean_audit:
+                    st.warning("⚠️ Enter an **Employee Code** (e.g., `EMP199999`).")
+                elif not EMP_CODE_PATTERN.match(clean_audit):
+                    st.error(f"❌ Invalid format `{clean_audit}`. Must match `EMP` + 6 digits.")
+                else:
+                    history_df = emp_mgr.get_scd2_history(clean_audit)
+                    if history_df.empty:
+                        st.info(f"ℹ️ No career history records found for `{clean_audit}`.")
+                    else:
+                        st.dataframe(history_df, use_container_width=True, hide_index=True, height=340)
+
+    # --------------------------------------------------------------------------
+    # ACTION 1: DIRECTORY & CAREER HISTORY
+    # --------------------------------------------------------------------------
+    if emp_action == "🔍 Directory & Career History":
+        render_directory_and_audit()
+        st.write("")
         with st.container(border=True):
-            st.subheader("🔍 Employee Directory")
-            s_col1, s_col2 = st.columns([2, 1])
-            search_term = s_col1.text_input("Search by Employee Code or Name", value="EMP199", placeholder="e.g., EMP199999")
-            departments = ["All"] + available_depts
-            selected_dept = s_col2.selectbox("Filter Department", departments)
-
-            clean_search = (search_term or "").strip()
-            if len(clean_search) > 50:
-                st.error("❌ Search query cannot exceed 50 characters.")
+            st.subheader("📋 Employee Project Roster")
+            roster_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="dir_roster_code")
+            clean_roster = (roster_code or "").strip()
+            if not clean_roster:
+                st.warning("⚠️ Enter an **Employee Code** to view assigned projects.")
+            elif not EMP_CODE_PATTERN.match(clean_roster):
+                st.error(f"❌ Invalid format `{clean_roster}`. Employee Code must match `EMP` + 6 digits.")
             else:
-                results_df = emp_mgr.search_employees(search_term=clean_search, department=selected_dept, limit=25)
-                st.dataframe(results_df, use_container_width=True, hide_index=True, height=560)
+                roster_df = emp_mgr.get_employee_projects(clean_roster)
+                if roster_df.empty:
+                    st.info(f"ℹ️ No projects currently assigned to `{clean_roster}`.")
+                else:
+                    st.dataframe(roster_df, use_container_width=True, hide_index=True)
 
-    with col_right:
+    # --------------------------------------------------------------------------
+    # ACTION 2: PROMOTION & TRANSFER
+    # --------------------------------------------------------------------------
+    elif emp_action == "🔄 Promotion & Transfer":
         with st.container(border=True):
-            st.subheader("🔄 Employee Promotion & Department Transfer")
+            st.subheader("🔄 Promotion & Department Transfer")
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to record promotions or department transfers.")
             else:
                 with st.form("career_update_form"):
-                    r1_c1, r1_c2 = st.columns(2)
+                    r1_c1, r1_c2, r1_c3 = st.columns(3)
                     target_code = r1_c1.text_input("Employee Code", value="EMP199999", placeholder="EMP199999")
                     new_dept = r1_c2.selectbox("New Department", available_depts)
+                    new_role = r1_c3.selectbox("New Job Role", VALID_ROLES)
 
                     r2_c1, r2_c2 = st.columns(2)
-                    new_role = r2_c1.selectbox("New Job Role", VALID_ROLES)
-                    new_level = r2_c2.selectbox(
+                    new_level = r2_c1.selectbox(
                         "New Job Level",
                         VALID_JOB_LEVELS,
                         index=2,
                         format_func=lambda lvl: f"Level {lvl} (${LEVEL_SALARY_BOUNDS[lvl][0]:,.0f}–${LEVEL_SALARY_BOUNDS[lvl][1]:,.0f})",
                     )
-
-                    new_income = st.number_input(
+                    new_income = r2_c2.number_input(
                         "New Monthly Income ($)",
                         min_value=1000.0,
                         max_value=25000.0,
                         value=9500.0,
                         step=250.0,
                     )
+
                     submitted = st.form_submit_button("Save Career Change", type="primary", use_container_width=True)
 
                     if submitted:
@@ -658,101 +728,89 @@ with tab3:
                             except Exception as e:
                                 st.error(f"❌ Update failed: {e}")
 
-        with st.container(border=True):
-            st.subheader("📜 Employee Career & Compensation History")
-            audit_code = st.text_input("View Career History for Employee Code", value="EMP199999", placeholder="EMP199999")
-            clean_audit = (audit_code or "").strip()
-            if not clean_audit:
-                st.warning("⚠️ Enter an **Employee Code** (e.g., `EMP199999`) to view their career history.")
-            elif not EMP_CODE_PATTERN.match(clean_audit):
-                st.error(f"❌ Invalid format `{clean_audit}`. Employee Code must match `EMP` + 6 digits (e.g., `EMP199999`).")
-            else:
-                history_df = emp_mgr.get_scd2_history(clean_audit)
-                if history_df.empty:
-                    st.info(f"ℹ️ No career history records found for `{clean_audit}`.")
+        st.write("")
+        render_directory_and_audit()
+
+    # --------------------------------------------------------------------------
+    # ACTION 3: ASSIGN PROJECT
+    # --------------------------------------------------------------------------
+    elif emp_action == "📌 Assign Project":
+        projects_list = load_projects()
+        project_options = {
+            f"{p['project_code']} — {p['project_name']} ({p['status']})": p["project_code"]
+            for p in projects_list
+        }
+
+        proj_col1, proj_col2 = st.columns([1, 1.25])
+        with proj_col1:
+            with st.container(border=True):
+                st.subheader("📌 Assign Employee to Project")
+                if not is_admin:
+                    st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to assign projects.")
+                elif not project_options:
+                    st.info("ℹ️ No projects available for assignment.")
                 else:
-                    st.dataframe(history_df, use_container_width=True, hide_index=True)
+                    with st.form("project_assign_form"):
+                        assign_emp_code = st.text_input("Employee Code", value="EMP199999", placeholder="e.g., EMP199999")
+                        selected_proj_label = st.selectbox("Project", list(project_options.keys()))
+                        project_role = st.selectbox("Project Role", VALID_PROJECT_ROLES)
 
-    # --------------------------------------------------------------------------
-    # PROJECT ASSIGNMENTS & ROSTER
-    # --------------------------------------------------------------------------
-    st.write("")
-    proj_col1, proj_col2 = st.columns([1, 1.2])
-
-    projects_list = load_projects()
-    project_options = {
-        f"{p['project_code']} — {p['project_name']} ({p['status']})": p["project_code"]
-        for p in projects_list
-    }
-
-    with proj_col1:
-        with st.container(border=True):
-            st.subheader("📌 Assign Employee to Project")
-            if not is_admin:
-                st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to assign projects.")
-            elif not project_options:
-                st.info("ℹ️ No projects available for assignment.")
-            else:
-                with st.form("project_assign_form"):
-                    assign_emp_code = st.text_input("Employee Code", value="EMP199999", placeholder="e.g., EMP199999")
-                    selected_proj_label = st.selectbox("Project", list(project_options.keys()))
-                    project_role = st.selectbox("Project Role", VALID_PROJECT_ROLES)
-
-                    if st.form_submit_button("Assign Project", type="primary", use_container_width=True):
-                        chosen_proj_code = project_options[selected_proj_label]
-                        assign_errors = validate_project_assignment_form(
-                            assign_emp_code,
-                            chosen_proj_code,
-                            list(project_options.values()),
-                            project_role,
-                            emp_mgr,
-                        )
-                        if assign_errors:
-                            for err in assign_errors:
-                                st.error(err)
-                        else:
-                            try:
-                                action = emp_mgr.assign_employee_to_project(
-                                    assign_emp_code.strip(),
-                                    chosen_proj_code,
-                                    project_role,
-                                )
-                                st.cache_data.clear()
-                                if action == "updated":
-                                    st.success(
-                                        f"✅ Updated `{assign_emp_code.strip()}` on project `{chosen_proj_code}` to **{project_role}**!"
+                        if st.form_submit_button("Assign Project", type="primary", use_container_width=True):
+                            chosen_proj_code = project_options[selected_proj_label]
+                            assign_errors = validate_project_assignment_form(
+                                assign_emp_code,
+                                chosen_proj_code,
+                                list(project_options.values()),
+                                project_role,
+                                emp_mgr,
+                            )
+                            if assign_errors:
+                                for err in assign_errors:
+                                    st.error(err)
+                            else:
+                                try:
+                                    action = emp_mgr.assign_employee_to_project(
+                                        assign_emp_code.strip(),
+                                        chosen_proj_code,
+                                        project_role,
                                     )
-                                else:
-                                    st.success(
-                                        f"✅ Assigned `{assign_emp_code.strip()}` to project `{chosen_proj_code}` as **{project_role}**!"
-                                    )
-                            except Exception as e:
-                                st.error(f"❌ Project assignment failed: {e}")
+                                    st.cache_data.clear()
+                                    if action == "updated":
+                                        st.success(
+                                            f"✅ Updated `{assign_emp_code.strip()}` on project `{chosen_proj_code}` to **{project_role}**!"
+                                        )
+                                    else:
+                                        st.success(
+                                            f"✅ Assigned `{assign_emp_code.strip()}` to project `{chosen_proj_code}` as **{project_role}**!"
+                                        )
+                                except Exception as e:
+                                    st.error(f"❌ Project assignment failed: {e}")
 
-    with proj_col2:
-        with st.container(border=True):
-            st.subheader("📋 Employee Project Roster")
-            roster_code = st.text_input("View Assigned Projects for Employee Code", value="EMP199999", placeholder="EMP199999")
-            clean_roster = (roster_code or "").strip()
-            if not clean_roster:
-                st.warning("⚠️ Enter an **Employee Code** to view assigned projects.")
-            elif not EMP_CODE_PATTERN.match(clean_roster):
-                st.error(f"❌ Invalid format `{clean_roster}`. Employee Code must match `EMP` + 6 digits (e.g., `EMP199999`).")
-            else:
-                roster_df = emp_mgr.get_employee_projects(clean_roster)
-                if roster_df.empty:
-                    st.info(f"ℹ️ No projects currently assigned to `{clean_roster}`.")
+        with proj_col2:
+            with st.container(border=True):
+                st.subheader("📋 Employee Project Roster")
+                roster_code = st.text_input("Employee Code", value="EMP199999", placeholder="EMP199999", key="proj_roster_code")
+                clean_roster = (roster_code or "").strip()
+                if not clean_roster:
+                    st.warning("⚠️ Enter an **Employee Code** to view assigned projects.")
+                elif not EMP_CODE_PATTERN.match(clean_roster):
+                    st.error(f"❌ Invalid format `{clean_roster}`. Employee Code must match `EMP` + 6 digits.")
                 else:
-                    st.dataframe(roster_df, use_container_width=True, hide_index=True)
+                    roster_df = emp_mgr.get_employee_projects(clean_roster)
+                    if roster_df.empty:
+                        st.info(f"ℹ️ No projects currently assigned to `{clean_roster}`.")
+                    else:
+                        st.dataframe(roster_df, use_container_width=True, hide_index=True)
+
+        st.write("")
+        render_directory_and_audit()
 
     # --------------------------------------------------------------------------
-    # ONBOARDING & OFFBOARDING
+    # ACTION 4: ONBOARD EMPLOYEE
     # --------------------------------------------------------------------------
-    st.write("")
-    exp1, exp2 = st.columns(2)
-
-    with exp1:
-        with st.expander("➕ Onboard New Employee", expanded=is_admin):
+    elif emp_action == "➕ Onboard Employee":
+        with st.container(border=True):
+            st.subheader("➕ Onboard New Employee")
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to onboard new employees.")
             else:
@@ -768,7 +826,12 @@ with tab3:
                     role = c6.selectbox("Job Role", VALID_ROLES, key="create_role")
 
                     c7, c8, c9 = st.columns(3)
-                    level = c7.number_input("Job Level (1-5)", min_value=1, max_value=5, value=2, step=1)
+                    level = c7.selectbox(
+                        "Job Level",
+                        VALID_JOB_LEVELS,
+                        index=1,
+                        format_func=lambda lvl: f"Level {lvl} (${LEVEL_SALARY_BOUNDS[lvl][0]:,.0f}–${LEVEL_SALARY_BOUNDS[lvl][1]:,.0f})",
+                    )
                     income = c8.number_input("Monthly Income ($)", min_value=1000.0, max_value=25000.0, value=6000.0, step=250.0)
                     gender = c9.selectbox("Gender", VALID_GENDERS)
 
@@ -808,14 +871,21 @@ with tab3:
                             except Exception as e:
                                 st.error(f"❌ Error onboarding employee: {e}")
 
-    with exp2:
-        with st.expander("🚫 Offboard / Terminate Employee", expanded=is_admin):
+        st.write("")
+        render_directory_and_audit()
+
+    # --------------------------------------------------------------------------
+    # ACTION 5: OFFBOARD EMPLOYEE
+    # --------------------------------------------------------------------------
+    elif emp_action == "🚫 Offboard Employee":
+        with st.container(border=True):
+            st.subheader("🚫 Offboard Employee")
             if not is_admin:
                 st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to offboard employees.")
             else:
                 with st.form("terminate_emp_form"):
                     term_code = st.text_input("Employee Code to Offboard", placeholder="EMP200001")
-                    if st.form_submit_button("Offboard Employee", use_container_width=True):
+                    if st.form_submit_button("Offboard Employee", type="primary", use_container_width=True):
                         term_errors = validate_terminate_form(term_code, emp_mgr)
                         if term_errors:
                             for err in term_errors:
@@ -829,3 +899,6 @@ with tab3:
                                 )
                             except Exception as e:
                                 st.error(f"❌ Offboarding failed: {e}")
+
+        st.write("")
+        render_directory_and_audit()
