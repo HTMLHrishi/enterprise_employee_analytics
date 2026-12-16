@@ -169,7 +169,6 @@ def render_top_header():
             """
             <div>
                 <div class="banner-title">📊 Enterprise People & Performance Analytics</div>
-                <div class="banner-sub">Hybrid 3NF OLTP + Kimball Star Schema Workforce Warehouse</div>
             </div>
             """,
             unsafe_allow_html=True,
