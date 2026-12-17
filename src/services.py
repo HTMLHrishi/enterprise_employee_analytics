@@ -1,10 +1,11 @@
+from datetime import date
 import pandas as pd
 from src.db_manager import DatabaseManager
 from src.models import Employee, PerformanceReview
 
 
 class EmployeeManager:
-    """Handles OLTP CRUD operations, project assignments, and SCD Type 2 warehouse updates."""
+    """Handles OLTP CRUD operations, project management, reviews, and SCD Type 2 updates."""
 
     def __init__(self, db: DatabaseManager):
         self.db = db
@@ -63,7 +64,6 @@ class EmployeeManager:
                 "dname": emp.department_name,
             },
         )
-        # Insert initial Version 1 into OLAP Dim_Employee
         self.db.execute_query(
             """
             INSERT INTO Dim_Employee (
@@ -104,16 +104,96 @@ class EmployeeManager:
         """
         return self.db.fetch_dataframe(query, {"emp_code": emp_code})
 
+    # --------------------------------------------------------------------------
+    # PROJECTS & ASSIGNMENTS (OLTP + Dim_Project SYNC)
+    # --------------------------------------------------------------------------
     def get_projects(self) -> list[dict]:
-        """Fetches available projects for assignment dropdowns."""
+        """Fetches all projects with department, budget, schedule, and status."""
         query = """
-            SELECT p.project_id, p.project_code, p.project_name, p.status, d.dept_name AS department
+            SELECT p.project_id, p.project_code, p.project_name, p.status,
+                   d.dept_name AS department, p.budget, p.start_date, p.end_date
             FROM projects p
             JOIN departments d ON p.dept_id = d.dept_id
             ORDER BY p.project_code ASC;
         """
         df = self.db.fetch_dataframe(query)
         return df.to_dict("records") if not df.empty else []
+
+    def check_project_code_exists(self, project_code: str) -> bool:
+        """Returns True if a project code already exists in OLTP projects."""
+        df = self.db.fetch_dataframe(
+            "SELECT project_id FROM projects WHERE UPPER(project_code) = UPPER(:pcode) LIMIT 1;",
+            {"pcode": project_code},
+        )
+        return not df.empty
+
+    def create_project(
+        self,
+        project_code: str,
+        project_name: str,
+        department_name: str,
+        start_date: date,
+        end_date: date,
+        budget: float,
+        status: str = "Active",
+    ) -> None:
+        """Inserts a new project into OLTP `projects` and syncs it to OLAP `Dim_Project`."""
+        clean_code = project_code.strip().upper()
+        if self.check_project_code_exists(clean_code):
+            raise ValueError(f"Project `{clean_code}` already exists.")
+
+        dept_df = self.db.fetch_dataframe(
+            "SELECT dept_id FROM departments WHERE dept_name = :dname LIMIT 1;",
+            {"dname": department_name},
+        )
+        if dept_df.empty:
+            raise ValueError(f"Department `{department_name}` was not found.")
+        dept_id = int(dept_df.iloc[0]["dept_id"])
+
+        start_str = start_date.strftime("%Y-%m-%d")
+        end_str = end_date.strftime("%Y-%m-%d")
+
+        self.db.execute_query(
+            """
+            INSERT INTO projects (project_code, dept_id, project_name, start_date, end_date, budget, status)
+            VALUES (:pcode, :dept_id, :pname, :start_date, :end_date, :budget, :status);
+            """,
+            {
+                "pcode": clean_code,
+                "dept_id": dept_id,
+                "pname": project_name.strip(),
+                "start_date": start_str,
+                "end_date": end_str,
+                "budget": float(budget),
+                "status": status,
+            },
+        )
+
+        # Fetch newly generated project_id and sync to OLAP Dim_Project
+        proj_df = self.db.fetch_dataframe(
+            "SELECT project_id FROM projects WHERE project_code = :pcode LIMIT 1;",
+            {"pcode": clean_code},
+        )
+        if not proj_df.empty:
+            project_id = int(proj_df.iloc[0]["project_id"])
+            self.db.execute_query(
+                """
+                INSERT INTO Dim_Project (project_id, project_code, project_name, budget, status)
+                VALUES (:project_id, :pcode, :pname, :budget, :status)
+                ON DUPLICATE KEY UPDATE
+                    project_code = VALUES(project_code),
+                    project_name = VALUES(project_name),
+                    budget = VALUES(budget),
+                    status = VALUES(status);
+                """,
+                {
+                    "project_id": project_id,
+                    "pcode": clean_code,
+                    "pname": project_name.strip(),
+                    "budget": float(budget),
+                    "status": status,
+                },
+            )
 
     def get_employee_projects(self, emp_code: str) -> pd.DataFrame:
         """Fetches all projects assigned to a given employee code."""
@@ -185,6 +265,205 @@ class EmployeeManager:
             {"emp_id": emp_id, "project_id": project_id, "role": role_on_project},
         )
         return "created"
+
+    # --------------------------------------------------------------------------
+    # PERFORMANCE REVIEWS (OLTP + OLAP STAR SCHEMA SYNC)
+    # --------------------------------------------------------------------------
+    def check_review_code_exists(self, review_code: str) -> bool:
+        """Returns True if review_code already exists in OLTP or OLAP."""
+        oltp = self.db.fetch_dataframe(
+            "SELECT review_id FROM performance_reviews WHERE UPPER(review_code) = UPPER(:rcode) LIMIT 1;",
+            {"rcode": review_code},
+        )
+        if not oltp.empty:
+            return True
+        olap = self.db.fetch_dataframe(
+            "SELECT review_fact_id FROM Fact_PerformanceReviews WHERE UPPER(review_code) = UPPER(:rcode) LIMIT 1;",
+            {"rcode": review_code},
+        )
+        return not olap.empty
+
+    def get_employee_reviews(self, emp_code: str, limit: int = 20) -> pd.DataFrame:
+        """Fetches submitted performance reviews for a given employee code."""
+        query = """
+            SELECT
+                pr.review_code AS `Review Code`,
+                CONCAT(p.project_code, ' — ', p.project_name) AS `Project`,
+                pr.review_date AS `Review Date`,
+                pr.kpi_score AS `KPI Score`,
+                pr.performance_rating AS `Rating`,
+                pr.hours_logged AS `Hours Logged`,
+                pr.attrition_risk_score AS `Attrition Risk`
+            FROM performance_reviews pr
+            JOIN employees e ON pr.employee_id = e.employee_id
+            JOIN projects p ON pr.project_id = p.project_id
+            WHERE e.emp_code = :emp_code
+            ORDER BY pr.review_date DESC, pr.review_id DESC
+            LIMIT :limit;
+        """
+        return self.db.fetch_dataframe(query, {"emp_code": emp_code, "limit": limit})
+
+    def submit_performance_review(
+        self,
+        review_code: str,
+        emp_code: str,
+        project_code: str,
+        review_date: date,
+        kpi_score: float,
+        performance_rating: int,
+        hours_logged: float,
+        attrition_risk_score: float,
+    ) -> None:
+        """Writes a review to OLTP `performance_reviews` and syncs into OLAP `Fact_PerformanceReviews`."""
+        clean_rcode = review_code.strip().upper()
+        clean_ecode = emp_code.strip().upper()
+        clean_pcode = project_code.strip().upper()
+
+        if self.check_review_code_exists(clean_rcode):
+            raise ValueError(f"Review Code `{clean_rcode}` already exists.")
+
+        emp_df = self.db.fetch_dataframe(
+            """
+            SELECT e.employee_id, e.dept_id, e.employment_status, d.dept_code, d.dept_name
+            FROM employees e
+            JOIN departments d ON e.dept_id = d.dept_id
+            WHERE e.emp_code = :emp_code
+            LIMIT 1;
+            """,
+            {"emp_code": clean_ecode},
+        )
+        if emp_df.empty:
+            raise ValueError(f"Employee `{clean_ecode}` was not found.")
+        if emp_df.iloc[0]["employment_status"] == "Terminated":
+            raise ValueError(f"Employee `{clean_ecode}` is Terminated and cannot receive a new review.")
+
+        proj_df = self.db.fetch_dataframe(
+            """
+            SELECT project_id, project_code, project_name, budget, status
+            FROM projects
+            WHERE project_code = :pcode
+            LIMIT 1;
+            """,
+            {"pcode": clean_pcode},
+        )
+        if proj_df.empty:
+            raise ValueError(f"Project `{clean_pcode}` was not found.")
+
+        emp_id = int(emp_df.iloc[0]["employee_id"])
+        dept_id = int(emp_df.iloc[0]["dept_id"])
+        dept_code = str(emp_df.iloc[0]["dept_code"])
+        dept_name = str(emp_df.iloc[0]["dept_name"])
+        proj_id = int(proj_df.iloc[0]["project_id"])
+        rdate_str = review_date.strftime("%Y-%m-%d")
+
+        # 1. Insert into OLTP transactional table
+        self.db.execute_query(
+            """
+            INSERT INTO performance_reviews (
+                review_code, employee_id, project_id, review_date,
+                kpi_score, performance_rating, hours_logged, attrition_risk_score
+            )
+            VALUES (
+                :rcode, :emp_id, :proj_id, :rdate,
+                :kpi, :rating, :hours, :risk
+            );
+            """,
+            {
+                "rcode": clean_rcode,
+                "emp_id": emp_id,
+                "proj_id": proj_id,
+                "rdate": rdate_str,
+                "kpi": float(kpi_score),
+                "rating": int(performance_rating),
+                "hours": float(hours_logged),
+                "risk": float(attrition_risk_score),
+            },
+        )
+
+        # 2. Ensure OLAP Dimensions exist (Date, Department, Project, Employee)
+        quarter_num = (review_date.month - 1) // 3 + 1
+        self.db.execute_query(
+            """
+            INSERT IGNORE INTO Dim_Date (
+                date_key, full_date, year_num, quarter_num, quarter_label, month_num, month_name
+            )
+            VALUES (
+                :date_key, :full_date, :year_num, :quarter_num, :quarter_label, :month_num, :month_name
+            );
+            """,
+            {
+                "date_key": int(review_date.strftime("%Y%m%d")),
+                "full_date": rdate_str,
+                "year_num": review_date.year,
+                "quarter_num": quarter_num,
+                "quarter_label": f"Q{quarter_num}",
+                "month_num": review_date.month,
+                "month_name": review_date.strftime("%B"),
+            },
+        )
+        self.db.execute_query(
+            """
+            INSERT IGNORE INTO Dim_Department (dept_id, dept_code, dept_name)
+            VALUES (:dept_id, :dept_code, :dept_name);
+            """,
+            {"dept_id": dept_id, "dept_code": dept_code, "dept_name": dept_name},
+        )
+        self.db.execute_query(
+            """
+            INSERT IGNORE INTO Dim_Project (project_id, project_code, project_name, budget, status)
+            VALUES (:project_id, :pcode, :pname, :budget, :status);
+            """,
+            {
+                "project_id": proj_id,
+                "pcode": str(proj_df.iloc[0]["project_code"]),
+                "pname": str(proj_df.iloc[0]["project_name"]),
+                "budget": float(proj_df.iloc[0]["budget"]) if proj_df.iloc[0]["budget"] is not None else 0.0,
+                "status": str(proj_df.iloc[0]["status"]),
+            },
+        )
+
+        # 3. Resolve surrogate keys & insert into Fact_PerformanceReviews
+        emp_sk_df = self.db.fetch_dataframe(
+            "SELECT employee_sk FROM Dim_Employee WHERE emp_code = :emp_code AND is_current = 1 LIMIT 1;",
+            {"emp_code": clean_ecode},
+        )
+        dept_sk_df = self.db.fetch_dataframe(
+            "SELECT dept_sk FROM Dim_Department WHERE dept_id = :dept_id LIMIT 1;",
+            {"dept_id": dept_id},
+        )
+        proj_sk_df = self.db.fetch_dataframe(
+            "SELECT project_sk FROM Dim_Project WHERE project_id = :proj_id LIMIT 1;",
+            {"proj_id": proj_id},
+        )
+        date_sk_df = self.db.fetch_dataframe(
+            "SELECT date_key FROM Dim_Date WHERE full_date = :full_date LIMIT 1;",
+            {"full_date": rdate_str},
+        )
+
+        if not any(df.empty for df in (emp_sk_df, dept_sk_df, proj_sk_df, date_sk_df)):
+            self.db.execute_query(
+                """
+                INSERT INTO Fact_PerformanceReviews (
+                    review_code, employee_sk, dept_sk, project_sk, date_key,
+                    kpi_score, performance_rating, hours_logged, attrition_risk_score
+                )
+                VALUES (
+                    :rcode, :emp_sk, :dept_sk, :proj_sk, :date_key,
+                    :kpi, :rating, :hours, :risk
+                );
+                """,
+                {
+                    "rcode": clean_rcode,
+                    "emp_sk": int(emp_sk_df.iloc[0]["employee_sk"]),
+                    "dept_sk": int(dept_sk_df.iloc[0]["dept_sk"]),
+                    "proj_sk": int(proj_sk_df.iloc[0]["project_sk"]),
+                    "date_key": int(date_sk_df.iloc[0]["date_key"]),
+                    "kpi": float(kpi_score),
+                    "rating": int(performance_rating),
+                    "hours": float(hours_logged),
+                    "risk": float(attrition_risk_score),
+                },
+            )
 
     def delete_employee(self, emp_code: str) -> None:
         """Soft-terminates in OLTP and expires current Dim_Employee record."""
