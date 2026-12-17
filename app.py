@@ -1,5 +1,7 @@
+from datetime import date, timedelta
 import inspect
 import re
+import pandas as pd
 import streamlit as st
 import plotly.express as px
 from src.db_manager import DatabaseManager
@@ -447,13 +449,23 @@ enforce_authentication()
 # VALIDATION RULES & CONSTRAINTS
 # ==============================================================================
 EMP_CODE_PATTERN = re.compile(r"^EMP\d{6}$")
+PROJ_CODE_PATTERN = re.compile(r"^PRJ\d{3,6}$")
+REV_CODE_PATTERN = re.compile(r"^REV\d{4,10}$")
 NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s'-]{1,49}$")
 EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 VALID_GENDERS = ["Male", "Female", "Other"]
 VALID_ROLES = ["Data Engineer", "Data Scientist", "Developer"]
 VALID_PROJECT_ROLES = ["Project Lead", "Data Engineer", "Data Scientist", "Developer"]
+VALID_PROJECT_STATUSES = ["Active", "Planned", "On Hold", "At Risk", "Completed"]
 VALID_JOB_LEVELS = [1, 2, 3, 4, 5]
+RATING_LABELS = {
+    1: "1 — Needs Improvement",
+    2: "2 — Below Expectations",
+    3: "3 — Meets Expectations",
+    4: "4 — Exceeds Expectations",
+    5: "5 — Outstanding",
+}
 
 LEVEL_SALARY_BOUNDS = {
     1: (1000.0, 6000.0),
@@ -554,11 +566,9 @@ def validate_career_update_form(
     code_clean = (emp_code or "").strip()
 
     if not code_clean:
-        errors.append("❌ **Employee Code** is required (e.g., `EMP199999`).")
+        errors.append("❌ **Employee Code** is required.")
     elif not EMP_CODE_PATTERN.match(code_clean):
-        errors.append(
-            f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits (e.g., `EMP199999`)."
-        )
+        errors.append(f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits.")
 
     if not new_dept or new_dept not in valid_departments:
         errors.append(f"❌ **New Department** must be selected from: {', '.join(valid_departments)}.")
@@ -615,11 +625,9 @@ def validate_project_assignment_form(
     code_clean = (emp_code or "").strip()
 
     if not code_clean:
-        errors.append("❌ **Employee Code** is required (e.g., `EMP199999`).")
+        errors.append("❌ **Employee Code** is required.")
     elif not EMP_CODE_PATTERN.match(code_clean):
-        errors.append(
-            f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits (e.g., `EMP199999`)."
-        )
+        errors.append(f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits.")
 
     if not project_code or project_code not in valid_project_codes:
         errors.append("❌ Please select a valid **Project** from the dropdown.")
@@ -647,6 +655,107 @@ def validate_project_assignment_form(
     return errors
 
 
+def validate_create_project_form(
+    project_code: str,
+    project_name: str,
+    department: str,
+    valid_departments: list[str],
+    start_date: date,
+    end_date: date,
+    budget: float,
+    status: str,
+    emp_mgr: EmployeeManager,
+) -> list[str]:
+    errors = []
+    code_clean = (project_code or "").strip().upper()
+    name_clean = (project_name or "").strip()
+
+    if not code_clean:
+        errors.append("❌ **Project Code** is required (e.g., `PRJ1021`).")
+    elif not PROJ_CODE_PATTERN.match(code_clean):
+        errors.append(f"❌ **Project Code** (`{code_clean}`) must be uppercase `PRJ` followed by 3–6 digits (e.g., `PRJ1021`).")
+    elif emp_mgr.check_project_code_exists(code_clean):
+        errors.append(f"❌ **Project Code** `{code_clean}` already exists.")
+
+    if not name_clean:
+        errors.append("❌ **Project Name** is required and cannot be blank.")
+    elif not (3 <= len(name_clean) <= 150):
+        errors.append("❌ **Project Name** must be between 3 and 150 characters.")
+
+    if not department or department not in valid_departments:
+        errors.append(f"❌ **Department** must be selected from: {', '.join(valid_departments)}.")
+
+    if not status or status not in VALID_PROJECT_STATUSES:
+        errors.append(f"❌ **Status** must be selected from: {', '.join(VALID_PROJECT_STATUSES)}.")
+
+    if end_date < start_date:
+        errors.append("❌ **End Date** cannot be earlier than **Start Date**.")
+
+    if budget is None or budget <= 0:
+        errors.append("❌ **Budget ($)** must be greater than `$0.00`.")
+    elif budget > 100_000_000.0:
+        errors.append("❌ **Budget ($)** cannot exceed `$100,000,000.00`.")
+
+    return errors
+
+
+def validate_performance_review_form(
+    review_code: str,
+    emp_code: str,
+    project_code: str,
+    valid_project_codes: list[str],
+    review_date: date,
+    kpi_score: float,
+    performance_rating: int,
+    hours_logged: float,
+    attrition_risk_score: float,
+    emp_mgr: EmployeeManager,
+) -> list[str]:
+    errors = []
+    rcode_clean = (review_code or "").strip().upper()
+    ecode_clean = (emp_code or "").strip().upper()
+
+    if not rcode_clean:
+        errors.append("❌ **Review Code** is required (e.g., `REV900001`).")
+    elif not REV_CODE_PATTERN.match(rcode_clean):
+        errors.append(f"❌ **Review Code** (`{rcode_clean}`) must be uppercase `REV` followed by 4–10 digits (e.g., `REV900001`).")
+    elif emp_mgr.check_review_code_exists(rcode_clean):
+        errors.append(f"❌ **Review Code** `{rcode_clean}` already exists.")
+
+    if not ecode_clean:
+        errors.append("❌ **Employee Code** is required.")
+    elif not EMP_CODE_PATTERN.match(ecode_clean):
+        errors.append(f"❌ **Employee Code** (`{ecode_clean}`) is invalid. Must match `EMP` + 6 digits.")
+    else:
+        hist_df = emp_mgr.get_scd2_history(ecode_clean)
+        if hist_df.empty:
+            errors.append(f"❌ **Employee Code** `{ecode_clean}` was not found in employee records.")
+        else:
+            active_rows = hist_df[hist_df["is_current"] == 1] if "is_current" in hist_df.columns else hist_df
+            if not active_rows.empty and active_rows.iloc[0].get("employment_status") == "Terminated":
+                errors.append(f"❌ Employee `{ecode_clean}` is **Terminated** and cannot receive a new performance review.")
+
+    if not project_code or project_code not in valid_project_codes:
+        errors.append("❌ Please select a valid **Project** from the dropdown.")
+
+    if review_date > date.today():
+        errors.append("❌ **Review Date** cannot be in the future.")
+
+    if kpi_score is None or not (0.0 <= kpi_score <= 100.0):
+        errors.append("❌ **KPI Score** must be between `0.00` and `100.00`.")
+
+    if performance_rating not in RATING_LABELS:
+        errors.append("❌ **Performance Rating** must be an integer between `1` and `5`.")
+
+    if hours_logged is None or not (0.0 < hours_logged <= 300.0):
+        errors.append("❌ **Hours Logged** must be between `0.1` and `300.0`.")
+
+    if attrition_risk_score is None or not (0.0 <= attrition_risk_score <= 100.0):
+        errors.append("❌ **Attrition Risk Score (%)** must be between `0.00` and `100.00`.")
+
+    return errors
+
+
 def validate_terminate_form(emp_code: str, emp_mgr: EmployeeManager) -> list[str]:
     errors = []
     code_clean = (emp_code or "").strip()
@@ -654,9 +763,7 @@ def validate_terminate_form(emp_code: str, emp_mgr: EmployeeManager) -> list[str
     if not code_clean:
         errors.append("❌ **Employee Code to Offboard** is required.")
     elif not EMP_CODE_PATTERN.match(code_clean):
-        errors.append(
-            f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits (e.g., `EMP199999`)."
-        )
+        errors.append(f"❌ **Employee Code** (`{code_clean}`) is invalid. Must match `EMP` + 6 digits.")
     else:
         hist_df = emp_mgr.get_scd2_history(code_clean)
         if hist_df.empty:
@@ -742,7 +849,7 @@ def render_employee_snapshot_card(emp_code: str) -> dict | None:
     if not clean_code:
         return None
     if not EMP_CODE_PATTERN.match(clean_code):
-        st.error(f"❌ Invalid format `{clean_code}`. Employee Code must match `EMP` + 6 digits (e.g., `EMP199999`).")
+        st.error(f"❌ Invalid format `{clean_code}`. Employee Code must match `EMP` + 6 digits.")
         return None
 
     snap = get_employee_snapshot(clean_code)
@@ -821,6 +928,18 @@ def render_kpi_card(label: str, value: str, subtitle: str, icon: str, accent: st
     )
 
 
+def render_action_banner(title: str, desc: str):
+    st.markdown(
+        f"""
+        <div class="action-banner">
+            <div class="action-banner-title">{title}</div>
+            <div class="action-banner-desc">{desc}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def style_plotly_chart(fig, y_max: float | None = None, show_legend: bool = False):
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
@@ -867,6 +986,26 @@ ANALYTICS_TABLE_CONFIG = {
     "Dept_Rank": st.column_config.NumberColumn("Rank", format="#%d", width="small"),
 }
 
+PROJECT_TABLE_CONFIG = {
+    "project_code": st.column_config.TextColumn("Project Code", width="small"),
+    "project_name": st.column_config.TextColumn("Project Name"),
+    "department": st.column_config.TextColumn("Department"),
+    "status": st.column_config.TextColumn("Status", width="small"),
+    "budget": st.column_config.NumberColumn("Budget", format="$%,.2f"),
+    "start_date": st.column_config.DateColumn("Start Date"),
+    "end_date": st.column_config.DateColumn("End Date"),
+}
+
+REVIEW_TABLE_CONFIG = {
+    "Review Code": st.column_config.TextColumn("Review Code", width="small"),
+    "Project": st.column_config.TextColumn("Project"),
+    "Review Date": st.column_config.DateColumn("Review Date"),
+    "KPI Score": st.column_config.ProgressColumn("KPI Score", min_value=0, max_value=100, format="%.2f"),
+    "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width="small"),
+    "Hours Logged": st.column_config.NumberColumn("Hours Logged", format="%.1f hrs", width="small"),
+    "Attrition Risk": st.column_config.NumberColumn("Attrition Risk", format="%.2f%%", width="small"),
+}
+
 
 # ==============================================================================
 # LEFT SIDEBAR NAVIGATION
@@ -889,11 +1028,14 @@ with st.sidebar:
             "📈 Executive Overview",
             "🏆 Department Rankings & Trends",
             "👥 Employee Management",
+            "🗂️ Projects & Reviews",
         ],
         label_visibility="collapsed",
     )
 
     emp_action = None
+    proj_rev_action = None
+
     if nav_section == "👥 Employee Management":
         st.divider()
         st.markdown('<div class="sidebar-section-label">Employee Workflows</div>', unsafe_allow_html=True)
@@ -905,6 +1047,18 @@ with st.sidebar:
                 "📌 Assign Project",
                 "➕ Onboard Employee",
                 "🚫 Offboard Employee",
+            ],
+            label_visibility="collapsed",
+        )
+
+    elif nav_section == "🗂️ Projects & Reviews":
+        st.divider()
+        st.markdown('<div class="sidebar-section-label">Projects & Reviews</div>', unsafe_allow_html=True)
+        proj_rev_action = st.selectbox(
+            "Select Workflow",
+            [
+                "🏗️ Create Project",
+                "⭐ Submit Performance Review",
             ],
             label_visibility="collapsed",
         )
@@ -1039,17 +1193,6 @@ elif nav_section == "👥 Employee Management":
     available_depts = load_departments()
     is_admin = st.session_state.role == "Admin"
 
-    def render_action_banner(title: str, desc: str):
-        st.markdown(
-            f"""
-            <div class="action-banner">
-                <div class="action-banner-title">{title}</div>
-                <div class="action-banner-desc">{desc}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
     # --------------------------------------------------------------------------
     # VIEW 1: EMPLOYEE DIRECTORY (SHOWS RECORDS ONLY WHEN INSPECT CODE ENTERED)
     # --------------------------------------------------------------------------
@@ -1126,7 +1269,7 @@ elif nav_section == "👥 Employee Management":
                             )
 
     # --------------------------------------------------------------------------
-    # VIEW 2: PROMOTION & TRANSFER (LOADS PROFILE ONLY WHEN EMPCODE ENTERED)
+    # VIEW 2: PROMOTION & TRANSFER
     # --------------------------------------------------------------------------
     elif emp_action == "🔄 Promotion & Transfer":
         render_action_banner(
@@ -1198,7 +1341,7 @@ elif nav_section == "👥 Employee Management":
                                 st.error(f"❌ Update failed: {e}")
 
     # --------------------------------------------------------------------------
-    # VIEW 3: ASSIGN PROJECT (LOADS DETAILS ONLY WHEN EMPCODE ENTERED)
+    # VIEW 3: ASSIGN PROJECT
     # --------------------------------------------------------------------------
     elif emp_action == "📌 Assign Project":
         render_action_banner(
@@ -1361,7 +1504,7 @@ elif nav_section == "👥 Employee Management":
                                 st.error(f"❌ Error onboarding employee: {e}")
 
     # --------------------------------------------------------------------------
-    # VIEW 5: OFFBOARD EMPLOYEE (LOADS PROFILE ONLY WHEN EMPCODE ENTERED)
+    # VIEW 5: OFFBOARD EMPLOYEE
     # --------------------------------------------------------------------------
     elif emp_action == "🚫 Offboard Employee":
         render_action_banner(
@@ -1397,3 +1540,215 @@ elif nav_section == "👥 Employee Management":
                                 )
                             except Exception as e:
                                 st.error(f"❌ Offboarding failed: {e}")
+
+# ==============================================================================
+# SECTION 4: PROJECTS & PERFORMANCE REVIEWS
+# ==============================================================================
+elif nav_section == "🗂️ Projects & Reviews":
+    render_top_header("Launch new initiatives and submit employee performance reviews directly to analytics")
+
+    available_depts = load_departments()
+    is_admin = st.session_state.role == "Admin"
+
+    # --------------------------------------------------------------------------
+    # VIEW 1: CREATE PROJECT
+    # --------------------------------------------------------------------------
+    if proj_rev_action == "🏗️ Create Project":
+        render_action_banner(
+            "🏗️ Create New Project",
+            "Register a new initiative with department ownership, timeline, budget, and status. It becomes immediately available for staffing and reviews.",
+        )
+
+        with st.container(border=True):
+            if not is_admin:
+                st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to create new projects.")
+            else:
+                with st.form("create_project_form", border=False):
+                    r1_c1, r1_c2 = st.columns([1, 2])
+                    proj_code = r1_c1.text_input("Project Code", placeholder="PRJ1021")
+                    proj_name = r1_c2.text_input("Project Name", placeholder="Cloud Data Platform Modernization")
+
+                    r2_c1, r2_c2, r2_c3 = st.columns(3)
+                    proj_dept = r2_c1.selectbox("Department", available_depts, key="new_proj_dept")
+                    proj_status = r2_c2.selectbox("Status", VALID_PROJECT_STATUSES, index=0)
+                    proj_budget = r2_c3.number_input(
+                        "Budget ($)",
+                        min_value=1000.0,
+                        max_value=100_000_000.0,
+                        value=250_000.0,
+                        step=5000.0,
+                    )
+
+                    r3_c1, r3_c2 = st.columns(2)
+                    proj_start = r3_c1.date_input("Start Date", value=date.today())
+                    proj_end = r3_c2.date_input("End Date", value=date.today() + timedelta(days=180))
+
+                    st.write("")
+                    if st.form_submit_button("Create Project", type="primary", use_container_width=True):
+                        proj_errors = validate_create_project_form(
+                            proj_code,
+                            proj_name,
+                            proj_dept,
+                            available_depts,
+                            proj_start,
+                            proj_end,
+                            float(proj_budget),
+                            proj_status,
+                            emp_mgr,
+                        )
+                        if proj_errors:
+                            for err in proj_errors:
+                                st.error(err)
+                        else:
+                            try:
+                                clean_pcode = proj_code.strip().upper()
+                                emp_mgr.create_project(
+                                    project_code=clean_pcode,
+                                    project_name=proj_name.strip(),
+                                    department_name=proj_dept,
+                                    start_date=proj_start,
+                                    end_date=proj_end,
+                                    budget=float(proj_budget),
+                                    status=proj_status,
+                                )
+                                st.cache_data.clear()
+                                st.success(
+                                    f"✅ Project `{clean_pcode}` (**{proj_name.strip()}**) created and synced for staffing and reviews!"
+                                )
+                            except Exception as e:
+                                st.error(f"❌ Project creation failed: {e}")
+
+        st.write("")
+        with st.container(border=True):
+            st.subheader("📋 Project Portfolio")
+            projects_list = load_projects()
+            if not projects_list:
+                st.info("ℹ️ No projects found yet.")
+            else:
+                proj_df = pd.DataFrame(projects_list)
+                display_cols = [
+                    c
+                    for c in ["project_code", "project_name", "department", "status", "budget", "start_date", "end_date"]
+                    if c in proj_df.columns
+                ]
+                st.dataframe(
+                    proj_df[display_cols],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config=PROJECT_TABLE_CONFIG,
+                )
+
+    # --------------------------------------------------------------------------
+    # VIEW 2: SUBMIT PERFORMANCE REVIEW
+    # --------------------------------------------------------------------------
+    elif proj_rev_action == "⭐ Submit Performance Review":
+        render_action_banner(
+            "⭐ Submit Performance Review",
+            "Record KPI scores, ratings, logged hours, and attrition risk. Submitted reviews immediately update Executive Overview and Rankings.",
+        )
+
+        projects_list = load_projects()
+        project_options = {
+            f"{p['project_code']} — {p['project_name']} ({p['status']})": p["project_code"]
+            for p in projects_list
+        }
+
+        rev_col1, rev_col2 = st.columns([1.05, 1.3])
+        with rev_col1:
+            with st.container(border=True):
+                st.subheader("Review Details")
+                rev_emp_code = st.text_input(
+                    "Employee Code",
+                    value="",
+                    placeholder="e.g., EMP199999",
+                    key="rev_emp_lookup",
+                )
+                clean_rev_emp = (rev_emp_code or "").strip().upper()
+
+                if not is_admin:
+                    st.warning("🔒 **Read-Only Analyst Session:** Sign in as `admin` to submit performance reviews.")
+                elif not project_options:
+                    st.info("ℹ️ No projects exist yet. Create a project first.")
+                else:
+                    with st.form("submit_review_form", border=False):
+                        f1, f2 = st.columns(2)
+                        review_code = f1.text_input("Review Code", placeholder="REV900001")
+                        review_date = f2.date_input("Review Date", value=date.today(), max_value=date.today())
+
+                        selected_proj_label = st.selectbox("Project", list(project_options.keys()))
+
+                        f3, f4 = st.columns(2)
+                        kpi_score = f3.number_input("KPI Score (0–100)", min_value=0.0, max_value=100.0, value=82.5, step=0.5)
+                        perf_rating = f4.selectbox(
+                            "Performance Rating",
+                            list(RATING_LABELS.keys()),
+                            index=3,
+                            format_func=lambda r: RATING_LABELS[r],
+                        )
+
+                        f5, f6 = st.columns(2)
+                        hours_logged = f5.number_input("Hours Logged", min_value=1.0, max_value=300.0, value=40.0, step=1.0)
+                        attrition_risk = f6.number_input(
+                            "Attrition Risk Score (%)",
+                            min_value=0.0,
+                            max_value=100.0,
+                            value=18.0,
+                            step=0.5,
+                        )
+
+                        st.write("")
+                        if st.form_submit_button("Submit Performance Review", type="primary", use_container_width=True):
+                            chosen_proj_code = project_options[selected_proj_label]
+                            rev_errors = validate_performance_review_form(
+                                review_code,
+                                rev_emp_code,
+                                chosen_proj_code,
+                                list(project_options.values()),
+                                review_date,
+                                float(kpi_score),
+                                int(perf_rating),
+                                float(hours_logged),
+                                float(attrition_risk),
+                                emp_mgr,
+                            )
+                            if rev_errors:
+                                for err in rev_errors:
+                                    st.error(err)
+                            else:
+                                try:
+                                    clean_rcode = review_code.strip().upper()
+                                    emp_mgr.submit_performance_review(
+                                        review_code=clean_rcode,
+                                        emp_code=clean_rev_emp,
+                                        project_code=chosen_proj_code,
+                                        review_date=review_date,
+                                        kpi_score=float(kpi_score),
+                                        performance_rating=int(perf_rating),
+                                        hours_logged=float(hours_logged),
+                                        attrition_risk_score=float(attrition_risk),
+                                    )
+                                    st.cache_data.clear()
+                                    st.success(
+                                        f"✅ Review `{clean_rcode}` submitted for `{clean_rev_emp}` on `{chosen_proj_code}` — analytics dashboards refreshed!"
+                                    )
+                                except Exception as e:
+                                    st.error(f"❌ Review submission failed: {e}")
+
+        with rev_col2:
+            with st.container(border=True):
+                st.subheader("Recent Performance Reviews")
+                if not clean_rev_emp:
+                    st.caption("Enter an Employee Code on the left to view their profile and past reviews.")
+                else:
+                    snap = render_employee_snapshot_card(clean_rev_emp)
+                    if snap:
+                        reviews_df = emp_mgr.get_employee_reviews(snap["emp_code"])
+                        if reviews_df.empty:
+                            st.info(f"ℹ️ No performance reviews found for `{snap['emp_code']}`.")
+                        else:
+                            st.dataframe(
+                                reviews_df,
+                                use_container_width=True,
+                                hide_index=True,
+                                column_config=REVIEW_TABLE_CONFIG,
+                            )
